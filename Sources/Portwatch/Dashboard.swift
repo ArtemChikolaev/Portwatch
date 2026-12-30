@@ -3,16 +3,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Editor: Identifiable {
+  case discover(Server?)
   case server(Server)
   case profile(Profile)
-  case access(Profile)
+  case access(Profile, String?)
+  case manage(Server, Profile?)
   case connect(Server)
   case links(String, URL?)
   var id: String {
     switch self {
+    case .discover: "discover"
     case .server: "server"
     case .profile: "profile"
     case .access: "access"
+    case .manage: "manage"
     case .connect: "connect"
     case .links: "links"
     }
@@ -24,81 +28,117 @@ struct Dashboard: View {
   let monitor: HealthMonitor
   @Binding var selected: UUID?
   @State private var editor: Editor?
-  @State private var deletion: Editor?
+  @State private var serverToRemove: Server?
   @State private var message: String?
-  @State private var period = Period.today
+  @State private var period = Period.month
   @State private var trash: URL?
 
   var library: Library { store.library }
   var sidebar: some View {
-    List(selection: $selected) {
-      Section(localized("Servers")) {
-        ForEach(library.servers) { server in
-          let health = monitor.health(server.id)
-          HStack {
-            Image(systemName: "server.rack")
-            Text(server.name).lineLimit(1)
-            Spacer()
-            Image(systemName: health.symbol).foregroundStyle(health.color).accessibilityLabel(
-              health.label)
-          }.tag(server.id).contextMenu { serverMenu(server) }
-        }
-      }
-    }.navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 320)
-      .safeAreaInset(edge: .bottom) {
+    VStack(alignment: .leading, spacing: 16) {
+      HStack(spacing: 11) {
+        Image(nsImage: Brand.mark).resizable().frame(width: 34, height: 30)
+          .foregroundStyle(.blue)
+        Text("Portwatch").font(.system(size: 21, weight: .bold, design: .rounded))
+      }.padding(.horizontal, 8).padding(.bottom, 14)
+      VStack(alignment: .leading, spacing: 13) {
+        Button {
+          editor = .discover(nil)
+        } label: {
+          Label(localized("Import server via SSH"), systemImage: "server.rack")
+        }.keyboardShortcut("n")
         Button {
           add()
         } label: {
-          Label(localized("Add a server"), systemImage: "plus")
-        }.buttonStyle(.plain)
-          .frame(maxWidth: .infinity, alignment: .leading).padding()
+          Label(localized("Add server manually"), systemImage: "plus.circle")
+        }
+        Divider()
+        if let server = library.servers.first(where: { $0.id == selected }) {
+          Button {
+            editor = .discover(server)
+          } label: {
+            Label(localized("Find profiles on VPS"), systemImage: "person.badge.plus")
+          }.help(server.name)
+        }
+        Menu {
+          Button(localized("Import file")) { pickFile() }.keyboardShortcut("o")
+          Button(localized("Paste from Clipboard")) {
+            editor = .links(NSPasteboard.general.string(forType: .string) ?? "", nil)
+          }
+          Button(localized("Enter links")) { editor = .links("", nil) }
+        } label: {
+          Label(localized("Import profile links"), systemImage: "link")
+        }.menuStyle(.borderlessButton)
+      }.buttonStyle(.plain).foregroundStyle(.blue).padding(.horizontal, 8)
+        .lineLimit(1).minimumScaleFactor(0.82)
+      Text(localized("My servers").uppercased()).captionStyle().padding(.horizontal, 9)
+      ScrollView {
+        VStack(spacing: 5) {
+          ForEach(library.servers) { server in
+            let health = monitor.health(server.id)
+            Button {
+              selected = server.id
+            } label: {
+              HStack(spacing: 9) {
+                Image(systemName: "server.rack").font(.title3)
+                Text(server.name).fontWeight(.medium).lineLimit(2).fixedSize(
+                  horizontal: false, vertical: true)
+                Spacer(minLength: 2)
+                Image(systemName: health.symbol).foregroundStyle(health.color)
+                  .accessibilityLabel(health.label)
+              }.padding(10).background(
+                selected == server.id ? Color.blue.opacity(0.13) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 9)
+              ).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(server.name + " · " + server.host)
+              .contextMenu { serverMenu(server) }
+          }
+        }
       }
+      Divider()
+      HStack {
+        Label(localized("Keychain"), systemImage: "lock.shield").font(.callout.weight(.medium))
+        Spacer()
+        SettingsLink {
+          Image(systemName: "gearshape").frame(width: 26, height: 26).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+          .help(localized("Settings")).accessibilityLabel(localized("Settings"))
+      }
+      Text(localized("Profile credentials are saved in Keychain on this Mac."))
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }.padding(.horizontal, 15).padding(.top, 42).padding(.bottom, 20)
+      .background(Color.primary.opacity(0.035))
   }
+
   @ViewBuilder var detail: some View {
     if let server = library.servers.first(where: { $0.id == selected }) {
       ServerDetail(
         server: server, profiles: library.profiles.filter { $0.serverID == server.id },
         reading: monitor.readings[server.id] ?? Reading(), health: monitor.health(server.id),
         period: $period,
-        edit: { editor = $0 }, remove: { deletion = .profile($0) }, copy: { copy($0) },
+        edit: { editor = $0 }, copy: { copy($0, $1) },
         refresh: { monitor.refresh(server) }
-      )
-      .navigationTitle(server.name)
-      .toolbar {
-        Menu {
-          serverMenu(server)
-        } label: {
-          Image(systemName: "ellipsis.circle")
-        }.help(localized("Server settings"))
-      }
+      ) { serverMenu(server) }.id(server.id)
     } else {
       ContentUnavailableView {
         Label(localized("Add a server"), systemImage: "server.rack")
       } description: {
         Text(localized("Import your connection links or configure SSH for an existing server."))
       } actions: {
-        Button(localized("Add a server")) { add() }.buttonStyle(.borderedProminent)
+        Button(localized("Import server via SSH")) { editor = .discover(nil) }.buttonStyle(
+          .borderedProminent)
         Button(localized("Import file")) { pickFile() }
       }
     }
   }
+
   var body: some View {
-    NavigationSplitView {
-      sidebar
-    } detail: {
-      detail
+    HStack(spacing: 0) {
+      sidebar.frame(width: 224)
+      Divider()
+      detail.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .toolbar {
-      Menu {
-        Button(localized("Import file")) { pickFile() }.keyboardShortcut("o")
-        Button(localized("Paste from Clipboard")) {
-          editor = .links(NSPasteboard.general.string(forType: .string) ?? "", nil)
-        }
-        Button(localized("Enter links")) { editor = .links("", nil) }
-      } label: {
-        Label(localized("Import"), systemImage: "square.and.arrow.down")
-      }.help(localized("Import"))
-    }
+    .background(Color(nsColor: .windowBackgroundColor))
     .dropDestination(for: URL.self) { urls, _ in
       guard urls.count == 1, let url = urls.first, url.isFileURL else { return false }
       load(url)
@@ -108,17 +148,32 @@ struct Dashboard: View {
       editor = .links(strings.joined(separator: "\n"), nil)
       return true
     }
+    .onChange(of: editor?.id) { monitor.editingLibrary = editor != nil }
+    .onDisappear { monitor.editingLibrary = false }
     .sheet(item: $editor) { item in
       switch item {
+      case .discover(let server):
+        DiscoverySheet(existing: server, library: library) { next, id in
+          guard next == library || save(next) else { return false }
+          selected = id
+          return true
+        }
       case .server(let server):
         ServerEditor(server: server, library: library) { next in
           if save(next) { selected = server.id }
         }
       case .profile(let profile): ProfileEditor(profile: profile, library: library) { _ = save($0) }
-      case .access(let profile):
+      case .manage(let server, let target):
+        ManageSheet(server: server, target: target, library: library) { next in
+          guard save(next) else { return false }
+          monitor.refresh(server)
+          return true
+        }
+      case .access(let profile, let variant):
         AccessSheet(
           profile: profile, library: library,
-          reading: monitor.readings[profile.serverID] ?? Reading(), period: $period)
+          reading: monitor.readings[profile.serverID] ?? Reading(), period: $period,
+          initial: variant)
       case .connect(let server):
         ConnectSheet(server: server, library: library) { next in _ = save(next) }
       case .links(let input, let source):
@@ -131,8 +186,8 @@ struct Dashboard: View {
         }
       }
     }
-    .alert(localized("Delete locally?"), isPresented: present($deletion)) {
-      Button(localized("Delete"), role: .destructive) { delete() }
+    .alert(localized("Delete locally?"), isPresented: present($serverToRemove)) {
+      Button(localized("Delete"), role: .destructive) { removeServer() }
       Button(localized("Cancel"), role: .cancel) {}
     } message: {
       Text(localized("This removes saved access from this Mac. Server credentials remain valid."))
@@ -158,18 +213,19 @@ struct Dashboard: View {
   private func add() { editor = .server(Server(name: "", host: "")) }
   private func serverMenu(_ server: Server) -> some View {
     Group {
+      if server.ssh.monitors { Button(localized("New profile")) { editor = .manage(server, nil) } }
+      Button(localized("Find profiles on VPS")) { editor = .discover(server) }
       Button(localized("Connect existing server")) { editor = .connect(server) }
       Button(localized("Edit server")) { editor = .server(server) }
       if let url = URL(string: server.panelURL), url.scheme == "https" {
         Link(localized("Hosting panel"), destination: url)
       }
-      Button(localized("Delete"), role: .destructive) { deletion = .server(server) }
+      Button(localized("Delete"), role: .destructive) { serverToRemove = server }
     }
   }
-  private func copy(_ profile: Profile) {
-    if let variant = profile.variants.first, let link = library.link(profile, variant) {
-      ClipboardService.copy(link)
-    }
+  private func copy(_ profile: Profile, _ variant: String) -> Bool {
+    guard let link = library.link(profile, variant) else { return false }
+    return ClipboardService.copy(link)
   }
   private func save(_ next: Library) -> Bool {
     do {
@@ -182,24 +238,19 @@ struct Dashboard: View {
       return false
     }
   }
-  private func delete() {
+  private func removeServer() {
+    guard let server = serverToRemove else { return }
     var next = library
-    switch deletion {
-    case .server(let server):
-      next.remove(serverID: server.id)
-      if save(next) {
-        if selected == server.id { selected = next.servers.first?.id }
-        for name in [
-          "known_hosts-" + server.id.uuidString.lowercased(),
-          "usage-" + server.id.uuidString + ".sqlite",
-        ] {
-          try? FileManager.default.removeItem(at: ServerStore.directory.appending(path: name))
-        }
+    next.remove(serverID: server.id)
+    if save(next) {
+      AdminSession.shared.forget(server.id)
+      if selected == server.id { selected = next.servers.first?.id }
+      for name in [
+        "known_hosts-" + server.id.uuidString.lowercased(),
+        "usage-" + server.id.uuidString + ".sqlite",
+      ] {
+        try? FileManager.default.removeItem(at: ServerStore.directory.appending(path: name))
       }
-    case .profile(let profile):
-      next.profiles.removeAll { $0.id == profile.id }
-      _ = save(next)
-    default: break
     }
   }
   private func pickFile() {
@@ -215,153 +266,5 @@ struct Dashboard: View {
       }
       editor = .links(try String(contentsOf: url, encoding: .utf8), url)
     } catch { message = localized("Choose a UTF-8 text file under 2 MB") }
-  }
-}
-
-struct ServerDetail: View {
-  let server: Server
-  let profiles: [Profile]
-  let reading: Reading
-  let health: Health
-  @Binding var period: Period
-  let edit: (Editor) -> Void
-  let remove: (Profile) -> Void
-  let copy: (Profile) -> Void
-  let refresh: () -> Void
-  @State private var selection: UUID?
-  @State private var details = false
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 14) {
-        HStack {
-          Label(health.label, systemImage: health.symbol).font(.title2.bold()).foregroundStyle(
-            health.color)
-          Text(server.host).foregroundStyle(.secondary).textSelection(.enabled)
-          Spacer()
-          if server.ssh.hostKey != nil {
-            if reading.syncing { ProgressView().controlSize(.small) }
-            Button(action: refresh) {
-              Label(localized("Check now"), systemImage: "arrow.clockwise")
-            }
-            .disabled(reading.syncing)
-          } else {
-            Button(localized("Connect existing server")) { edit(.connect(server)) }.buttonStyle(
-              .borderedProminent)
-          }
-        }
-        if let status = reading.state.status {
-          Signals(reading: reading, health: health)
-          DisclosureGroup(isExpanded: $details) {
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-              GridRow {
-                Text("Xray · " + status.xray)
-                Text("Hysteria · " + status.hysteria)
-                Text("Agent " + status.version)
-              }
-              GridRow {
-                Text("TLS · " + timestamp(status.expiry))
-                Text("RAM · " + (status.ramFree.map(bytes) ?? "—"))
-                Text(localized("Disk free") + " · " + (status.diskFree.map(bytes) ?? "—"))
-              }
-              GridRow {
-                Text(
-                  localized("Uptime") + " · "
-                    + (status.uptime.map {
-                      Duration.seconds($0).formatted(
-                        .units(allowed: [.days, .hours, .minutes], width: .abbreviated))
-                    } ?? "—"))
-                Text(localized("Last traffic") + " · " + timestamp(status.lastActive))
-              }
-            }.font(.callout).padding(.top, 6)
-          } label: {
-            Text(
-              localized("Last check") + " · "
-                + (reading.state.checked?.formatted(date: .abbreviated, time: .standard) ?? "—")
-            ).foregroundStyle(.secondary)
-          }
-        } else {
-          Text(
-            reading.warning
-              ?? (server.ssh.hostKey == nil
-                ? localized("Connect SSH to start monitoring") : localized("Waiting for agent"))
-          ).foregroundStyle(.secondary)
-        }
-        Divider()
-        HStack {
-          Text(localized("Profiles")).font(.headline)
-          Text(String(profiles.count)).foregroundStyle(.secondary)
-          Spacer()
-          PeriodPicker(period: $period)
-        }
-      }.padding(20)
-      Table(profiles, selection: $selection) {
-        TableColumn(localized("Name")) { profile in
-          Label(profile.name, systemImage: icon(profile.deviceKind)).lineLimit(1)
-        }
-        TableColumn(localized("Transports")) { profile in
-          Text(profile.transports).help(
-            profile.shared ? localized("Shared counter for all XHTTP modes") : profile.transports)
-        }.width(min: 95, ideal: 125)
-        TableColumn(localized("Traffic") + " · UTC") { profile in
-          if let traffic = reading.usage(profile, period) {
-            Text(pair(traffic)).monospacedDigit().help(
-              profile.credentials.map { credential in
-                let name = credential.transport == .vless ? "VLESS" : "Hysteria 2"
-                return name + " · "
-                  + (reading.usage(profile, period, kind: credential.transport).map(pair)
-                    ?? localized("No data"))
-              }.joined(separator: "\n"))
-          } else {
-            Text(profile.bindings.isEmpty ? localized("Not linked") : localized("No data"))
-              .foregroundStyle(
-                .secondary)
-          }
-        }.width(min: 145, ideal: 230)
-        TableColumn(localized("Last activity")) { profile in
-          Text(timestamp(reading.usage(profile, .all)?.active)).foregroundStyle(.secondary)
-        }.width(min: 100, ideal: 155)
-        TableColumn("") { profile in
-          Button {
-            edit(.access(profile))
-          } label: {
-            Image(systemName: "qrcode")
-          }.buttonStyle(.borderless).help(localized("Show QR code"))
-        }.width(28)
-      }
-      .contextMenu(forSelectionType: UUID.self) { ids in
-        if let profile = profiles.first(where: { ids.contains($0.id) }) {
-          Button(localized("Show QR code")) { edit(.access(profile)) }
-          Button(localized("Copy link")) { copy(profile) }
-          Button(localized("Rename")) { edit(.profile(profile)) }
-          Button(localized("Delete"), role: .destructive) { remove(profile) }
-        }
-      } primaryAction: { ids in
-        if let profile = profiles.first(where: { ids.contains($0.id) }) { edit(.access(profile)) }
-      }
-      .overlay {
-        if profiles.isEmpty {
-          ContentUnavailableView(
-            localized("Import connection links"), systemImage: "square.and.arrow.down")
-        }
-      }
-      HStack {
-        if profiles.contains(where: { $0.shared }) {
-          Label(localized("Shared counter for all XHTTP modes"), systemImage: "link")
-        }
-        Spacer()
-        if profiles.contains(where: { reading.usage($0, period)?.gap == true }) {
-          Label(localized("History incomplete"), systemImage: "exclamationmark.triangle")
-        }
-      }.font(.caption).foregroundStyle(.secondary).padding(10)
-    }
-  }
-  private func icon(_ kind: DeviceKind) -> String {
-    switch kind {
-    case .phone: "iphone"
-    case .desktop: "laptopcomputer"
-    case .tv: "appletv"
-    case .tablet: "ipad"
-    case .other: "person.crop.circle"
-    }
   }
 }

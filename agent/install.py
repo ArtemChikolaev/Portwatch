@@ -105,6 +105,26 @@ class UniqueLoader(yaml.SafeLoader):
         return unique(self.construct_pairs(node, deep))
 
 
+def load_hysteria(path, raw):
+    suffix = path.suffix.lower()
+    if suffix == ".json":
+        return json.loads(raw, object_pairs_hook=unique)
+    if suffix in (".yaml", ".yml"):
+        return yaml.load(raw, Loader=UniqueLoader)
+    raise ValueError("unsupported Hysteria config extension")
+
+
+def encode_hysteria(path, value):
+    # Hysteria picks its parser by extension. YAML accepts JSON, the reverse is false.
+    if path.suffix.lower() == ".json":
+        data = (json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode()
+    else:
+        data = yaml.safe_dump(value, sort_keys=False, allow_unicode=True).encode()
+    if load_hysteria(path, data) != value:
+        raise ValueError("Hysteria config failed round trip")
+    return data
+
+
 def describe(xray, hy, users):
     levels = xray.get("policy", {}).get("levels", {})
     return [
@@ -129,7 +149,7 @@ def inventory():
     xpath, xbin, xversion, xunit = inspect("xray.service", "xray")
     hpath, _, hversion, hunit = inspect(hy_unit, "hysteria")
     xray = json.loads(xpath.read_bytes(), object_pairs_hook=unique)
-    hy = yaml.load(hpath.read_bytes(), Loader=UniqueLoader)
+    hy = load_hysteria(hpath, hpath.read_bytes())
     entries = [
         entry
         for entry in xray["inbounds"]
@@ -429,7 +449,7 @@ add rule inet {TABLE} output ip daddr 127.0.0.1 tcp dport 19091 meta skuid != "p
     }
     for path, data in [
         (xpath, encode(xray)),
-        (hpath, yaml.safe_dump(hy, sort_keys=False).encode()),
+        (hpath, encode_hysteria(hpath, hy)),
     ]:
         user = field("xray.service" if path == xpath else hy_unit, "User") or "root"
         group = (

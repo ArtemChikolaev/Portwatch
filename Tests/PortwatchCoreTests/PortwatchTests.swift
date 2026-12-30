@@ -23,7 +23,7 @@ let udp = "hysteria2://fixture-only@example.org:2443/?obfs=salamander&obfs-passw
     #expect(result.host == access.host)
     #expect(result.template == access.template)
     #expect(result.credential == access.credential)
-    #expect(result.name == profile.name)
+    #expect(result.name == profile.displayName)
   }
 }
 @Test func validation() throws {
@@ -74,7 +74,11 @@ let udp = "hysteria2://fixture-only@example.org:2443/?obfs=salamander&obfs-passw
 final class Vault: SecretStore {
   var data: [UUID: Data] = [:]
   var fail = false
-  func read(_ reference: UUID) throws -> Data { try #require(data[reference]) }
+  var reads = 0
+  func read(_ reference: UUID) throws -> Data {
+    reads += 1
+    return try #require(data[reference])
+  }
   func insert(_ value: Data, at reference: UUID) throws {
     if fail { throw CocoaError(.fileWriteUnknown) }
     data[reference] = value
@@ -155,4 +159,42 @@ func keychainAcrossLaunches() throws {
   try json.replacingOccurrences(of: "\"schema\":2", with: "\"schema\":99").write(
     to: metadata, atomically: true, encoding: .utf8)
   #expect(throws: Error.self) { try ServerStore(directory: url, secrets: vault) }
+}
+
+@Test func countryAndProfileNameInLinks() throws {
+  var server = Server(name: "Амстердам · Fixture", host: "example.org")
+  #expect(server.linkCountry == "NL")
+  #expect(server.linkTitle(name: "NL-iPhone", variant: "stream-one") == "NL-iPhone-stream-one")
+  #expect(server.linkTitle(name: "iphone test", variant: "packet-up") == "NL-iphone test-TCP")
+  #expect(server.linkTitle(name: "iphone test", variant: "udp") == "NL-iphone test-UDP")
+  server.countryCode = "DE"
+  #expect(
+    try JSONDecoder().decode(Server.self, from: JSONEncoder().encode(server)).linkCountry == "DE")
+  #expect(server.linkTitle(name: "Телефон", variant: "udp") == "DE-Телефон-UDP")
+  server.countryCode = ""
+  #expect(server.linkTitle(name: "Телефон", variant: "udp") == "Телефон-UDP")
+  let title = String(repeating: "я", count: 100)
+  #expect(server.linkTitle(name: title, variant: "stream-one").count <= 100)
+  #expect(Server(name: "Fixture", host: "example.org").linkCountry.isEmpty)
+}
+
+@MainActor @Test func compactKeychainReadOnce() throws {
+  let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: path) }
+  let vault = Vault()
+  let store = try ServerStore(directory: path, secrets: vault)
+  var original = ImportPreview(udp + "\n" + vless(UUID()), into: Library()).library
+  original.servers[0].notes = String(repeating: "private-fixture ", count: 800)
+  try store.save(original)
+  #expect(vault.data.count == 1)
+  let reloaded = try ServerStore(directory: path, secrets: vault)
+  #expect(reloaded.library == original)
+  try reloaded.save(original)
+  #expect(vault.reads == 1)
+  let metadata = try String(contentsOf: path.appending(path: "servers.json"), encoding: .utf8)
+  #expect(metadata.contains("lzfse"))
+  #expect(!metadata.contains("private-fixture"))
+  let id = try #require(vault.data.keys.first)
+  vault.data[id] = Data([1, 2, 3])
+  #expect(throws: Error.self) { try ServerStore(directory: path, secrets: vault) }
 }

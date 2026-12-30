@@ -130,3 +130,38 @@ func TestPagingAndLostSamples(t *testing.T) {
 		t.Fatal(result, err)
 	}
 }
+
+func TestMinuteSampling(t *testing.T) {
+	if collectionInterval != time.Minute {
+		t.Fatal(collectionInterval)
+	}
+	db, err := openStore(t.TempDir()+"/test.db", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	const start = 1800000000
+	for _, seconds := range []int64{0, 60, 123, 243} {
+		if err := record(db, "xray", "generation", start+seconds, map[string]counter{"id": {2 * seconds, seconds}}, 0); err != nil {
+			t.Fatal(err)
+		}
+		var rate *int64
+		var gap bool
+		if err := db.QueryRow("SELECT rate FROM health").Scan(&rate); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow("SELECT gap FROM usage ORDER BY rev DESC LIMIT 1").Scan(&gap); err != nil {
+			t.Fatal(err)
+		}
+		if gap != (seconds == 243) {
+			t.Fatal(seconds, gap)
+		}
+		if seconds == 0 || gap {
+			if rate != nil {
+				t.Fatal("rate without a reliable interval")
+			}
+		} else if rate == nil || *rate != 3 {
+			t.Fatal("missing or incorrect per-second rate")
+		}
+	}
+}

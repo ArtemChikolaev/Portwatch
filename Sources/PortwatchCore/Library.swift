@@ -32,6 +32,8 @@ package struct SSHEndpoint: Codable, Equatable, Sendable {
   package var user = "portwatch-read"
   package var keyFile = ""
   package var hostKey: String?
+  package var monitoringPaused: Bool?
+  package var monitors: Bool { hostKey != nil && monitoringPaused != true }
   package var fingerprint: String? {
     guard let hostKey,
       let bytes = Data(base64Encoded: String(hostKey.split(separator: " ").last ?? ""))
@@ -46,6 +48,30 @@ package struct Server: Identifiable, Codable, Equatable, Sendable {
   package var id = UUID()
   package var name: String
   package var host: String
+  // nil is automatic for older libraries. An explicit empty string omits the country.
+  package var countryCode: String?
+  package var linkCountry: String {
+    if let countryCode { return countryCode.uppercased() }
+    let city = name.lowercased().split { !$0.isLetter }.first
+    return city == "амстердам" || city == "amsterdam" ? "NL" : ""
+  }
+
+  package func linkTitle(name: String, variant: String) -> String {
+    let code = linkCountry
+    let prefix = code.count == 2 && code.allSatisfy({ $0.isASCII && $0.isLetter }) ? code + "-" : ""
+    var label = name.components(separatedBy: .controlCharacters).joined(separator: " ")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    if !prefix.isEmpty && label.uppercased().hasPrefix(prefix) { label.removeFirst(prefix.count) }
+    if label.isEmpty { label = "Device" }
+    // Leave room for the longest suffix so all transports reimport as one profile.
+    let base = prefix + label.prefix(100 - prefix.count - "-stream-one".count)
+    switch variant {
+    case "udp": return base + "-UDP"
+    case "packet-up": return base + "-TCP"
+    default: return base + "-" + variant
+    }
+  }
+
   package var ssh = SSHEndpoint()
   package var panelURL = ""
   package var notes = ""
@@ -93,6 +119,32 @@ package struct Profile: Identifiable, Equatable, Sendable {
   package var id = UUID()
   package var serverID: UUID
   package var name: String
+  // nil keeps the original name of a pre-sync library as a local alias.
+  package var localAlias: String?
+  package var technicalNames: [Transport: String] = [:]
+  package var alias: String {
+    get { localAlias ?? name }
+    set { localAlias = newValue }
+  }
+  package var displayName: String {
+    if !alias.isEmpty { return alias }
+    return technicalNames[.hysteria2] ?? technicalNames[.vless] ?? name
+  }
+  package var sharingName: String {
+    if !alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return alias }
+    // With no explicit name, avoid exporting an SSH-discovered account login.
+    return "Device-" + id.uuidString.prefix(4)
+  }
+  package var technicalSummary: String {
+    var parts = [String]()
+    if let h = technicalNames[.hysteria2] { parts.append("HY2 · " + h) }
+    if let x = technicalNames[.vless] { parts.append("XHTTP · " + x) }
+    return parts.joined(separator: "   ")
+  }
+  package func matches(_ text: String) -> Bool {
+    displayName.localizedCaseInsensitiveContains(text)
+      || technicalNames.values.contains { $0.localizedCaseInsensitiveContains(text) }
+  }
   package var deviceKind = DeviceKind.other
   package var createdAt = Date()
   package var credentials: [Credential] = []
@@ -218,10 +270,14 @@ package struct Library: Equatable, Sendable {
     templates[serverID] = nil
   }
   package func link(_ profile: Profile, _ variant: String) -> String? {
-    guard let server = servers.first(where: { $0.id == profile.serverID }),
-      let credential = profile.credentials.first(where: { $0.variants.contains(variant) })
+    guard
+      let current = profiles.first(where: { $0.id == profile.id && $0.serverID == profile.serverID }
+      ),
+      let server = servers.first(where: { $0.id == current.serverID }),
+      let credential = current.credentials.first(where: { $0.variants.contains(variant) })
     else { return nil }
+    let caption = server.linkTitle(name: current.sharingName, variant: variant)
     return templates[server.id]?[variant]?.generate(
-      host: server.host, name: profile.name, credential: credential, variant: variant)
+      host: server.host, name: caption, credential: credential, variant: variant)
   }
 }

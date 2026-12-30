@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Portwatch profiles once a minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=1s
+Unit=portwatch-sync.service
+
+[Install]
+WantedBy=timers.target

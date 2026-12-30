@@ -52,6 +52,57 @@
         }
       }
     },
+    "A backup will be verified first. Restarting the affected VPN services may briefly disconnect other devices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A backup will be verified first. Restarting the affected VPN services may briefly disconnect other devices."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portwatch создаст и проверит резервную копию. При перезапуске служб VPN подключение других устройств может ненадолго прерваться."
+          }
+        }
+      }
+    },
+    "About": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О приложении"
+          }
+        }
+      }
+    },
+    "Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ"
+          }
+        }
+      }
+    },
     "Active connections may briefly disconnect. A backup will be created before changes.": {
       "extractionState": "manual",
       "localizations": {
@@ -69,6 +120,23 @@
         }
       }
     },
+    "Activity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активность"
+          }
+        }
+      }
+    },
     "Add a server": {
       "extractionState": "manual",
       "localizations": {
@@ -82,6 +150,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добавьте сервер"
+          }
+        }
+      }
+    },
+    "Add server manually": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add server manually"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер вручную"
           }
         }
       }
@@ -120,6 +205,40 @@
         }
       }
     },
+    "After sign-in the password stays in memory until you quit Portwatch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After sign-in the password stays in memory until you quit Portwatch."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После входа пароль останется в памяти до выхода из Portwatch."
+          }
+        }
+      }
+    },
+    "After sign-in this Mac remembers the key path, not its contents.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After sign-in this Mac remembers the key path, not its contents."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После входа на Mac сохранится только путь к выбранному ключу."
+          }
+        }
+      }
+    },
     "Agent installed": {
       "extractionState": "manual",
       "localizations": {
@@ -137,19 +256,104 @@
         }
       }
     },
+    "All time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All time"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё время"
+          }
+        }
+      }
+    },
+    "Already saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже сохранено"
+          }
+        }
+      }
+    },
     "Anyone with the code can connect. Clipboard clears after one minute.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone with the code can connect. Clipboard clears after one minute."
+            "value": "Anyone with the code can connect. The Mac clipboard clears after one minute."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Код даёт доступ к серверу. Приложение очистит свою запись в буфере через минуту."
+            "value": "Код даёт доступ к серверу. На Mac ссылка в буфере очищается через минуту."
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оформление"
+          }
+        }
+      }
+    },
+    "Automatic recovery failed. Check the VPS console and backup.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic recovery failed. Check the VPS console and backup."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось восстановить настройки. Проверьте консоль VPS и резервную копию."
+          }
+        }
+      }
+    },
+    "Back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад"
           }
         }
       }
@@ -239,6 +443,23 @@
         }
       }
     },
+    "Check device pairing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check device pairing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, как объединены устройства."
+          }
+        }
+      }
+    },
     "Check now": {
       "extractionState": "manual",
       "localizations": {
@@ -252,6 +473,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверить сейчас"
+          }
+        }
+      }
+    },
+    "Check the VPS password and username. No change was sent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the VPS password and username. No change was sent."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте пароль VPS и имя администратора. Изменения не отправлены."
+          }
+        }
+      }
+    },
+    "Check the admin key or ssh-agent. No change was sent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the admin key or ssh-agent. No change was sent."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте ключ администратора или ssh-agent. Изменения не отправлены."
+          }
+        }
+      }
+    },
+    "Check the pairs. For each new HY2 account, choose an XHTTP device or keep it separate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the pairs. For each new HY2 account, choose an XHTTP device or keep it separate."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте пары. Для каждой новой записи HY2 выберите устройство XHTTP или оставьте отдельный профиль."
+          }
+        }
+      }
+    },
+    "Check the saved SSH port and choose a separate admin key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the saved SSH port and choose a separate admin key."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте порт SSH в настройках сервера и выберите отдельный ключ администратора."
+          }
+        }
+      }
+    },
+    "Check the server configuration and SSH privileges before retrying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the server configuration and SSH privileges before retrying."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте настройки сервера и права пользователя SSH перед повторной попыткой."
+          }
+        }
+      }
+    },
+    "Checking and applying changes…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking and applying changes…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяем и применяем изменения…"
           }
         }
       }
@@ -303,6 +626,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выберите отдельный ключ Ed25519. Рядом должен быть открытый ключ с расширением .pub."
+          }
+        }
+      }
+    },
+    "Choose a readable private admin key, separate from monitoring.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a readable private admin key, separate from monitoring."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите доступный закрытый ключ администратора. Ключ мониторинга не подходит."
+          }
+        }
+      }
+    },
+    "Choose file…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose file…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файл…"
+          }
+        }
+      }
+    },
+    "Clear local name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear profile name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить имя"
+          }
+        }
+      }
+    },
+    "Clear search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear search"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить поиск"
           }
         }
       }
@@ -381,13 +772,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect existing server"
+            "value": "Set up monitoring"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключить существующий сервер"
+            "value": "Настроить мониторинг"
+          }
+        }
+      }
+    },
+    "Connections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключения"
           }
         }
       }
@@ -426,6 +834,74 @@
         }
       }
     },
+    "Copy links only on this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy links only on this Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать только на этот Mac"
+          }
+        }
+      }
+    },
+    "Could not confirm the change. Check SSH and refresh profiles before retrying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm the change. Check SSH and refresh profiles before retrying."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось подтвердить результат. Проверьте SSH и обновите список профилей перед повторной попыткой."
+          }
+        }
+      }
+    },
+    "Could not read the current profiles. No change was sent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the current profiles. No change was sent."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось получить актуальные профили. Команда изменения не отправлена."
+          }
+        }
+      }
+    },
+    "Could not read the server. Check SSH, admin key, sudo and Python with PyYAML.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the server. Check SSH, admin key, sudo and Python with PyYAML."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать настройки. Проверьте SSH, ключ администратора, sudo и Python с PyYAML на сервере."
+          }
+        }
+      }
+    },
     "Could not save library. Check Keychain access.": {
       "extractionState": "manual",
       "localizations": {
@@ -439,6 +915,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось сохранить библиотеку. Проверьте доступ к Связке ключей."
+          }
+        }
+      }
+    },
+    "Create and restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create and restart"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать и перезапустить службы"
+          }
+        }
+      }
+    },
+    "Credentials changed. Refresh profiles before trying again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials changed. Refresh profiles before trying again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные доступа изменились. Сначала обновите список профилей."
+          }
+        }
+      }
+    },
+    "Dark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тёмное"
           }
         }
       }
@@ -460,6 +987,23 @@
         }
       }
     },
+    "Delete and restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete and restart"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить и перезапустить"
+          }
+        }
+      }
+    },
     "Delete locally?": {
       "extractionState": "manual",
       "localizations": {
@@ -477,6 +1021,40 @@
         }
       }
     },
+    "Delete profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete profile"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить профиль"
+          }
+        }
+      }
+    },
+    "Deselect all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deselect all"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять выделение"
+          }
+        }
+      }
+    },
     "Device": {
       "extractionState": "manual",
       "localizations": {
@@ -490,6 +1068,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Устройство"
+          }
+        }
+      }
+    },
+    "Device preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device preview"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найденные профили"
           }
         }
       }
@@ -545,6 +1140,23 @@
         }
       }
     },
+    "Edit local name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit profile name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить имя профиля"
+          }
+        }
+      }
+    },
     "Edit server": {
       "extractionState": "manual",
       "localizations": {
@@ -558,6 +1170,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Изменить сервер"
+          }
+        }
+      }
+    },
+    "Encrypted profile sync must be configured on this Mac and VPS.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted profile sync must be configured on this Mac and VPS."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала настройте зашифрованную синхронизацию профилей на этом Mac и VPS."
           }
         }
       }
@@ -579,6 +1208,40 @@
         }
       }
     },
+    "Find profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find profiles"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти профили"
+          }
+        }
+      }
+    },
+    "Find profiles on VPS": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find profiles on VPS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти профили на VPS"
+          }
+        }
+      }
+    },
     "Fingerprint matches": {
       "extractionState": "manual",
       "localizations": {
@@ -592,6 +1255,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отпечаток совпадает"
+          }
+        }
+      }
+    },
+    "Fingerprint matches · Read profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fingerprint matches · Read profiles"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отпечаток совпадает · Прочитать профили"
+          }
+        }
+      }
+    },
+    "First, verify the SSH host key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, verify the SSH host key."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала проверьте ключ хоста SSH."
+          }
+        }
+      }
+    },
+    "Forget all session logins": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget all session logins"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыть все входы этого сеанса"
+          }
+        }
+      }
+    },
+    "Forget login": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget login"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыть вход"
           }
         }
       }
@@ -626,6 +1357,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "В сети"
+          }
+        }
+      }
+    },
+    "Hide QR code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide QR code"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть QR-код"
+          }
+        }
+      }
+    },
+    "Hide password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide password"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть пароль"
           }
         }
       }
@@ -749,6 +1514,74 @@
         }
       }
     },
+    "Import profile links": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import profile links"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профили из ссылок"
+          }
+        }
+      }
+    },
+    "Import selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import selection"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать"
+          }
+        }
+      }
+    },
+    "Import server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт сервера"
+          }
+        }
+      }
+    },
+    "Import server via SSH": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import server via SSH"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт сервера по SSH"
+          }
+        }
+      }
+    },
     "Import your connection links or configure SSH for an existing server.": {
       "extractionState": "manual",
       "localizations": {
@@ -761,7 +1594,41 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Импортируйте ссылки или настройте SSH для существующего сервера."
+            "value": "Укажите адрес VPS и ключ администратора или импортируйте ссылки на профили."
+          }
+        }
+      }
+    },
+    "In links and QR codes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In links and QR codes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В ссылках и QR"
+          }
+        }
+      }
+    },
+    "In the last 5 minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the last 5 minutes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За последние 5 минут"
           }
         }
       }
@@ -902,6 +1769,23 @@
         }
       }
     },
+    "Keychain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связка ключей"
+          }
+        }
+      }
+    },
     "Last activity": {
       "extractionState": "manual",
       "localizations": {
@@ -953,6 +1837,74 @@
         }
       }
     },
+    "Light": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Светлое"
+          }
+        }
+      }
+    },
+    "Links": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылок"
+          }
+        }
+      }
+    },
+    "Loading encrypted profiles from the VPS…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading encrypted profiles from the VPS…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получаем зашифрованные профили с VPS…"
+          }
+        }
+      }
+    },
+    "Local name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя профиля"
+          }
+        }
+      }
+    },
     "Malformed link": {
       "extractionState": "manual",
       "localizations": {
@@ -966,6 +1918,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ошибка формата ссылки"
+          }
+        }
+      }
+    },
+    "Missing on VPS · kept locally": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing on VPS · kept locally"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не найдены на VPS и останутся на Mac"
           }
         }
       }
@@ -1055,6 +2024,23 @@
         }
       }
     },
+    "My servers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My servers"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мои серверы"
+          }
+        }
+      }
+    },
     "Name": {
       "extractionState": "manual",
       "localizations": {
@@ -1089,6 +2075,40 @@
         }
       }
     },
+    "New": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый"
+          }
+        }
+      }
+    },
+    "New profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New profile"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый профиль"
+          }
+        }
+      }
+    },
     "No changes required": {
       "extractionState": "manual",
       "localizations": {
@@ -1106,6 +2126,40 @@
         }
       }
     },
+    "No clients were found. You can still add this server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No clients were found. You can still add this server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиенты не найдены. Можно добавить сам сервер."
+          }
+        }
+      }
+    },
+    "No country prefix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No country prefix"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без кода страны"
+          }
+        }
+      }
+    },
     "No data": {
       "extractionState": "manual",
       "localizations": {
@@ -1119,6 +2173,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нет данных"
+          }
+        }
+      }
+    },
+    "No matching devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching devices"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устройства не найдены"
           }
         }
       }
@@ -1208,6 +2279,23 @@
         }
       }
     },
+    "Only selected profiles are saved in Keychain. Admin access is temporary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only selected profiles are saved in Keychain. Admin access is temporary."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранные профили сохранятся в Связке ключей. Ключ администратора используется только для импорта."
+          }
+        }
+      }
+    },
     "Open": {
       "extractionState": "manual",
       "localizations": {
@@ -1221,6 +2309,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть"
+          }
+        }
+      }
+    },
+    "Open Portwatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Portwatch"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Portwatch"
           }
         }
       }
@@ -1242,6 +2347,108 @@
         }
       }
     },
+    "Open profiles…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open profiles…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть профили…"
+          }
+        }
+      }
+    },
+    "Optional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Необязательно"
+          }
+        }
+      }
+    },
+    "Pair with": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair with"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединить с"
+          }
+        }
+      }
+    },
+    "Password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль"
+          }
+        }
+      }
+    },
+    "Passwords stay in memory until you quit. Key file paths are remembered on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwords stay in memory until you quit. Key file paths are remembered on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароли хранятся в памяти до выхода из Portwatch. Пути к файлам ключей остаются на этом Mac."
+          }
+        }
+      }
+    },
+    "Paste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить"
+          }
+        }
+      }
+    },
     "Paste from Clipboard": {
       "extractionState": "manual",
       "localizations": {
@@ -1255,6 +2462,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вставить из буфера"
+          }
+        }
+      }
+    },
+    "Portwatch will delete this profile from the VPS and this Mac. All of its links and QR codes will stop working on every device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portwatch will delete this profile from the VPS and this Mac. All of its links and QR codes will stop working on every device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portwatch удалит профиль с VPS и этого Mac. Все его ссылки и QR-коды перестанут работать на всех устройствах."
           }
         }
       }
@@ -1293,6 +2517,91 @@
         }
       }
     },
+    "Profile actions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile actions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действия с профилем"
+          }
+        }
+      }
+    },
+    "Profile created": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile created"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль создан"
+          }
+        }
+      }
+    },
+    "Profile credentials are saved in Keychain on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile credentials are saved in Keychain on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные доступа хранятся в Связке ключей на этом Mac."
+          }
+        }
+      }
+    },
+    "Profile deleted from the VPS and this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile deleted from the VPS and this Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль удалён с VPS и этого Mac"
+          }
+        }
+      }
+    },
+    "Profile sync failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile sync failed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка синхронизации профилей"
+          }
+        }
+      }
+    },
     "Profiles": {
       "extractionState": "manual",
       "localizations": {
@@ -1310,6 +2619,23 @@
         }
       }
     },
+    "Profiles synced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profiles synced"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профили синхронизированы"
+          }
+        }
+      }
+    },
     "Quit": {
       "extractionState": "manual",
       "localizations": {
@@ -1323,6 +2649,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завершить"
+          }
+        }
+      }
+    },
+    "Read Xray and Hysteria 2 client settings over SSH. No service changes or restarts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read Xray and Hysteria 2 client settings over SSH. No service changes or restarts."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portwatch найдёт профили Xray и Hysteria 2 по SSH. Службы и настройки VPN останутся без изменений."
           }
         }
       }
@@ -1361,6 +2704,23 @@
         }
       }
     },
+    "Read profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read profiles"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитать профили"
+          }
+        }
+      }
+    },
     "Read-only inventory requires passwordless sudo. Admin key selection is temporary.": {
       "extractionState": "manual",
       "localizations": {
@@ -1391,6 +2751,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Готово к импорту"
+          }
+        }
+      }
+    },
+    "Refresh from VPS": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh from VPS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить результат"
+          }
+        }
+      }
+    },
+    "Remember SSH login": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember SSH login"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запоминать вход по SSH"
           }
         }
       }
@@ -1480,6 +2874,23 @@
         }
       }
     },
+    "SSH key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH key"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ SSH"
+          }
+        }
+      }
+    },
     "SSH or agent unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -1510,6 +2921,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Порт SSH"
+          }
+        }
+      }
+    },
+    "SSH was interrupted. Check the result without repeating the change.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH was interrupted. Check the result without repeating the change."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связь по SSH прервалась. Проверьте результат без повторного изменения на сервере."
           }
         }
       }
@@ -1565,6 +2993,74 @@
         }
       }
     },
+    "Search device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search device"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск устройства"
+          }
+        }
+      }
+    },
+    "Select a private admin key or use ssh-agent. Requires root or sudo without a password. The monitoring key cannot import profiles.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a private admin key or use ssh-agent. Requires root or sudo without a password. The monitoring key cannot import profiles."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите закрытый ключ администратора или используйте ssh-agent. Нужен root или sudo без пароля. Ключ мониторинга для импорта не подходит."
+          }
+        }
+      }
+    },
+    "Select all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select all"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать все"
+          }
+        }
+      }
+    },
+    "Separate profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate profile"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отдельный профиль"
+          }
+        }
+      }
+    },
     "Server": {
       "extractionState": "manual",
       "localizations": {
@@ -1578,6 +3074,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер"
+          }
+        }
+      }
+    },
+    "Server ID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server ID"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя на сервере"
+          }
+        }
+      }
+    },
+    "Server checks every minute, even with VPN off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server checks every minute, even with VPN off"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка раз в минуту, даже без VPN"
+          }
+        }
+      }
+    },
+    "Server country": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server country"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страна сервера"
+          }
+        }
+      }
+    },
+    "Server details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О сервере"
           }
         }
       }
@@ -1616,6 +3180,40 @@
         }
       }
     },
+    "Server settings or credentials changed. Existing profiles are untouched.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server settings or credentials changed. Existing profiles are untouched."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параметры подключения или данные доступа изменились. Сохранённые профили остались без изменений."
+          }
+        }
+      }
+    },
+    "Server updated. Refresh to verify and save on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server updated. Refresh to verify and save on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер обновлён. Сверьте изменения с VPS, чтобы сохранить их на этом Mac."
+          }
+        }
+      }
+    },
     "Servers": {
       "extractionState": "manual",
       "localizations": {
@@ -1629,6 +3227,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Серверы"
+          }
+        }
+      }
+    },
+    "Service and port status reported by the server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service and port status reported by the server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Состояние службы и порта по данным сервера"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки"
           }
         }
       }
@@ -1701,6 +3333,57 @@
         }
       }
     },
+    "Show or hide link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show or hide link"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать или скрыть ссылку"
+          }
+        }
+      }
+    },
+    "Show password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show password"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать пароль"
+          }
+        }
+      }
+    },
+    "Signed in for this app session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in for this app session"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход сохранён до выхода из Portwatch"
+          }
+        }
+      }
+    },
     "Since tracking began": {
       "extractionState": "manual",
       "localizations": {
@@ -1714,6 +3397,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "С начала учёта"
+          }
+        }
+      }
+    },
+    "Status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Состояние"
+          }
+        }
+      }
+    },
+    "System": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системное"
           }
         }
       }
@@ -1735,19 +3452,104 @@
         }
       }
     },
+    "The change failed. Original settings were restored.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change failed. Original settings were restored."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение не удалось. Исходные настройки восстановлены."
+          }
+        }
+      }
+    },
+    "The profile list is unchanged. Check again before retrying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The profile list is unchanged. Check again before retrying."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список профилей пока не изменился. Проверьте результат ещё раз перед повторной попыткой."
+          }
+        }
+      }
+    },
+    "The profile name appears in links and QR codes. Server logins stay unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The profile name appears in links and QR codes. Server logins stay unchanged."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя попадёт в ссылки и QR-коды. Логины на VPS останутся прежними."
+          }
+        }
+      }
+    },
+    "This key will be used once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This key will be used once."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ будет использован один раз."
+          }
+        }
+      }
+    },
+    "This password will be used once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This password will be used once."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль будет использован один раз."
+          }
+        }
+      }
+    },
     "This removes saved access from this Mac. Server credentials remain valid.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This removes saved access from this Mac. Server credentials remain valid."
+            "value": "Server access will remain valid. The profile may reappear after syncing."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Данные будут удалены с этого Mac. На сервере доступ останется действующим."
+            "value": "Данные удалятся только с этого Mac. Доступ на сервере останется действующим. При синхронизации профиль может появиться снова."
           }
         }
       }
@@ -1782,6 +3584,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Трафик"
+          }
+        }
+      }
+    },
+    "Traffic in the last 5 minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic in the last 5 minutes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трафик за последние 5 минут"
           }
         }
       }
@@ -1854,6 +3673,40 @@
         }
       }
     },
+    "Unmatched counters · Find profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmatched counters · Find profiles"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Есть трафик без профиля · Найти на VPS"
+          }
+        }
+      }
+    },
+    "Unsupported or ambiguous VPN settings. Check XHTTP, TLS and Hysteria userpass on port 443.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported or ambiguous VPN settings. Check XHTTP, TLS and Hysteria userpass on port 443."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось распознать настройки VPN. Проверьте XHTTP с TLS и Hysteria с userpass на порту 443."
+          }
+        }
+      }
+    },
     "Unsupported protocol": {
       "extractionState": "manual",
       "localizations": {
@@ -1922,6 +3775,23 @@
         }
       }
     },
+    "Uses ssh-agent. No path required.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses ssh-agent. No path required."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используется ssh-agent. Вводить путь не нужно."
+          }
+        }
+      }
+    },
     "VPN recovered": {
       "extractionState": "manual",
       "localizations": {
@@ -1935,6 +3805,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "VPN восстановлен"
+          }
+        }
+      }
+    },
+    "VPS password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPS password"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль VPS"
+          }
+        }
+      }
+    },
+    "Verifying profiles…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifying profiles…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверяем профили…"
           }
         }
       }
@@ -1956,6 +3860,57 @@
         }
       }
     },
+    "When off, Universal Clipboard can share links with nearby Apple devices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When off, Universal Clipboard can share links with nearby Apple devices."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключите, чтобы вставлять ссылки на других устройствах Apple."
+          }
+        }
+      }
+    },
+    "You can connect monitoring separately after import.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can connect monitoring separately after import."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После импорта можно отдельно подключить мониторинг."
+          }
+        }
+      }
+    },
+    "active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "active"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "работает"
+          }
+        }
+      }
+    },
     "desktop": {
       "extractionState": "manual",
       "localizations": {
@@ -1969,6 +3924,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Компьютер"
+          }
+        }
+      }
+    },
+    "inactive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inactive"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "недоступен"
           }
         }
       }
@@ -2003,6 +3975,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Телефон"
+          }
+        }
+      }
+    },
+    "profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "profile"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "профиль"
+          }
+        }
+      }
+    },
+    "profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "profiles"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "профилей"
+          }
+        }
+      }
+    },
+    "profiles (few)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "profiles"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "профиля"
           }
         }
       }

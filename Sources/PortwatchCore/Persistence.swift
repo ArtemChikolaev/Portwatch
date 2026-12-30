@@ -55,6 +55,7 @@ private struct Metadata: Codable {
   var servers: [Server]
   var profiles: [Entry]
   var references: [UUID]
+  var compression: String?
 }
 
 private struct Secrets: Codable {
@@ -62,6 +63,8 @@ private struct Secrets: Codable {
     var name: String
     var credentials: [Credential]
     var originals: [String: String]
+    var localAlias: String?
+    var technicalNames: [Transport: String]?
   }
   var profiles: [UUID: Entry]
   var templates: [UUID: [String: LinkTemplate]]
@@ -90,6 +93,10 @@ private struct Secrets: Codable {
     if !references.isEmpty {
       var data = Data()
       for reference in references { data.append(try secrets.read(reference)) }
+      if let compression = metadata.compression {
+        guard compression == "lzfse" else { throw CocoaError(.fileReadUnsupportedScheme) }
+        data = try (data as NSData).decompressed(using: .lzfse) as Data
+      }
       let payload = try JSONDecoder().decode(Secrets.self, from: data)
       library.templates = payload.templates
       for index in library.servers.indices {
@@ -107,6 +114,8 @@ private struct Secrets: Codable {
         profile.bindings = entry.bindings ?? [:]
         profile.credentials = secret.credentials
         profile.originals = secret.originals
+        profile.localAlias = secret.localAlias
+        profile.technicalNames = secret.technicalNames ?? [:]
         return profile
       }
     } else if !metadata.profiles.isEmpty {
@@ -115,7 +124,30 @@ private struct Secrets: Codable {
     if metadata.schema == 1 { try save(library) }
   }
 
+  // Retain the old Keychain references only for the pre-sync backup. Copying
+  // the JSON alone would be insufficient after the first successful save.
+  package func saveSynced(_ next: Library) throws {
+    let path = file.deletingLastPathComponent().appending(path: "Backups/Before-profile-sync")
+    let backup = path.appending(path: "servers.json")
+    let manager = FileManager.default
+    let first = !references.isEmpty && !manager.fileExists(atPath: backup.path)
+    if first {
+      try manager.createDirectory(
+        at: path, withIntermediateDirectories: true,
+        attributes: [.posixPermissions: 0o700])
+      try manager.copyItem(at: file, to: backup)
+    }
+    do { try commit(next, retainPrevious: first) } catch {
+      if first { try? manager.removeItem(at: backup) }
+      throw error
+    }
+  }
+
   package func save(_ next: Library) throws {
+    try commit(next, retainPrevious: false)
+  }
+
+  private func commit(_ next: Library, retainPrevious: Bool) throws {
     var next = next
     for server in next.servers {
       let variants = Set(next.profiles.filter { $0.serverID == server.id }.flatMap(\.variants))
@@ -132,7 +164,9 @@ private struct Secrets: Codable {
     }
     for profile in next.profiles {
       payload.profiles[profile.id] = .init(
-        name: profile.name, credentials: profile.credentials, originals: profile.originals)
+        name: profile.name, credentials: profile.credentials, originals: profile.originals,
+        localAlias: profile.localAlias,
+        technicalNames: profile.technicalNames.isEmpty ? nil : profile.technicalNames)
       metadata.profiles.append(
         .init(
           id: profile.id, serverID: profile.serverID, createdAt: profile.createdAt,
@@ -141,11 +175,21 @@ private struct Secrets: Codable {
     // Publish the new references only after every Keychain write succeeds.
     do {
       if !next.profiles.isEmpty || payload.notes != nil {
-        let data = try JSONEncoder().encode(payload)
-        for offset in stride(from: 0, to: data.count, by: 3000) {
+        var data = try JSONEncoder().encode(payload)
+        // Each separate Keychain read may trigger its own macOS access prompt.
+        // Keep the original format unless packing actually saves a lookup.
+        let chunk = 3000
+        if data.count > chunk,
+          let packed = try? (data as NSData).compressed(using: .lzfse) as Data,
+          (packed.count - 1) / chunk < (data.count - 1) / chunk
+        {
+          metadata.compression = "lzfse"
+          data = packed
+        }
+        for offset in stride(from: 0, to: data.count, by: chunk) {
           let reference = UUID()
           try secrets.insert(
-            data.subdata(in: offset..<min(data.count, offset + 3000)), at: reference)
+            data.subdata(in: offset..<min(data.count, offset + chunk)), at: reference)
           metadata.references.append(reference)
         }
       }
@@ -157,7 +201,7 @@ private struct Secrets: Codable {
     let old = references
     references = metadata.references
     library = next
-    cleanup(old)
+    if !retainPrevious { cleanup(old) }
   }
   private func cleanup(_ obsolete: [UUID]) {
     for reference in obsolete {

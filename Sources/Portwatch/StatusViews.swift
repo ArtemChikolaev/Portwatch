@@ -12,7 +12,7 @@ extension Health {
   }
   var color: Color {
     switch self {
-    case .healthy: .green
+    case .healthy: .mint
     case .unknown: .secondary
     case .partial: .orange
     case .down: .red
@@ -20,7 +20,9 @@ extension Health {
   }
 }
 
-func bytes(_ count: Int64) -> String { count.formatted(.byteCount(style: .file)) }
+func bytes(_ count: Int64) -> String {
+  count.formatted(.byteCount(style: .file, spellsOutZero: false))
+}
 func timestamp(_ seconds: Int64?) -> String {
   guard let seconds, seconds > 0 else { return "—" }
   return Date(timeIntervalSince1970: Double(seconds)).formatted(
@@ -35,17 +37,20 @@ struct Signals: View {
   var health: Health
   var status: Status? { reading.state.status }
   var body: some View {
-    HStack(spacing: 16) {
-      socket("TCP/443", status?.tcp, status?.xray)
-      socket("UDP/443", status?.udp, status?.hysteria)
+    socket("TCP · 443", "XHTTP", status?.tcp, status?.xray)
+    socket("UDP · 443", "HY2", status?.udp, status?.hysteria)
+    HStack {
+      Text(localized("Traffic"))
       Spacer()
-      Label(
-        health != .unknown ? status?.rate.map { bytes($0) + localized("/s") } ?? "—" : "—",
-        systemImage: "speedometer"
-      )
-      .monospacedDigit()
-    }
-    .font(.callout)
+      if health == .unknown {
+        Text("—")
+      } else if let rates = reading.rates {
+        Text(
+          "↓ " + bytes(rates.down) + localized("/s") + "   ↑ " + bytes(rates.up) + localized("/s"))
+      } else {
+        Text(status?.rate.map { bytes($0) + localized("/s") } ?? "—")
+      }
+    }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
     if let warning = reading.warning {
       Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(
         .callout)
@@ -66,16 +71,22 @@ struct Signals: View {
       }
     }
   }
-  private func socket(_ label: String, _ listening: Bool?, _ service: String?) -> some View {
+  private func socket(_ label: String, _ name: String, _ listening: Bool?, _ service: String?)
+    -> some View
+  {
     let ok = listening == true && service == "active"
     let unknown = health == .unknown || listening == nil
-    return Label(
-      label,
-      systemImage: unknown
-        ? "questionmark.circle" : ok ? "checkmark.circle.fill" : "xmark.circle.fill"
-    )
-    .foregroundStyle(unknown ? Color.secondary : ok ? Color.green : Color.red).help(
-      service ?? localized("No data"))
+    let state = unknown ? localized("No data") : localized(ok ? "active" : "inactive")
+    return HStack {
+      Text(label).monospacedDigit()
+      Spacer()
+      Text(name + " · " + state)
+      Image(
+        systemName: unknown
+          ? "questionmark.circle" : ok ? "checkmark.circle.fill" : "xmark.circle.fill"
+      )
+      .foregroundStyle(unknown ? Color.secondary : ok ? Color.mint : Color.red)
+    }.help(localized("Service and port status reported by the server"))
   }
 }
 
@@ -84,52 +95,91 @@ struct PopoverView: View {
   var monitor: HealthMonitor
   @Binding var selected: UUID?
   let open: () -> Void
+  @AppStorage("showDock") private var showDock = true
+  @State private var preferences = false
+
+  private var settingsButton: some View {
+    Button {
+      preferences = true
+    } label: {
+      Image(systemName: "gearshape").frame(width: 26, height: 26).contentShape(Rectangle())
+    }.buttonStyle(.plain)
+      .accessibilityLabel(localized("Settings")).help(localized("Settings"))
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      HStack {
-        Text("Portwatch").font(.headline)
-        Spacer()
-        SettingsLink { Image(systemName: "gearshape") }.buttonStyle(.plain)
-        Button {
-          NSApp.terminate(nil)
-        } label: {
-          Image(systemName: "power")
-        }.buttonStyle(.plain).help(localized("Quit"))
+    VStack(spacing: 0) {
+      if preferences {
+        VStack(spacing: 0) {
+          HStack {
+            Button {
+              preferences = false
+            } label: {
+              Label(localized("Back"), systemImage: "chevron.left")
+            }.buttonStyle(.plain)
+            Spacer()
+            Text(localized("Settings")).font(.headline)
+          }.padding(.horizontal, 18).padding(.vertical, 14)
+          Divider()
+          Preferences(showDock: $showDock)
+        }.frame(width: 350)
+      } else {
+        statusPanel
       }
+    }.onDisappear { preferences = false }
+  }
+
+  private var statusPanel: some View {
+    VStack(alignment: .leading, spacing: 13) {
       if let server = servers.first(where: { $0.id == selected }) ?? servers.first {
         let reading = monitor.readings[server.id] ?? Reading()
         let health = monitor.health(server.id)
-        Picker(localized("Server"), selection: $selected) {
-          ForEach(servers) { Text($0.name).tag(Optional($0.id)) }
-        }.labelsHidden()
-        Label(health.label, systemImage: health.symbol).font(.title3.bold()).foregroundStyle(
-          health.color)
+        HStack(spacing: 9) {
+          Image(systemName: health.symbol).foregroundStyle(health.color).accessibilityLabel(
+            health.label)
+          Text(server.name).fontWeight(.bold).lineLimit(1).help(server.name)
+          Spacer(minLength: 4)
+          Button {
+            monitor.refresh(server)
+          } label: {
+            Image(systemName: "arrow.clockwise")
+          }
+          .disabled(!server.ssh.monitors || reading.syncing).help(localized("Check now"))
+          settingsButton
+        }.font(.title3).buttonStyle(.plain)
+        if servers.count > 1 {
+          Picker(localized("Server"), selection: $selected) {
+            ForEach(servers) { Text($0.name).tag(Optional($0.id)) }
+          }.labelsHidden().frame(maxWidth: .infinity)
+        }
+        Divider()
         Signals(reading: reading, health: health)
-        if let date = reading.state.checked {
-          Text(
-            localized("Last check") + " · " + date.formatted(date: .abbreviated, time: .standard)
-          ).font(
-            .caption
-          ).foregroundStyle(.secondary)
+        if server.ssh.monitors {
+          VStack(alignment: .leading, spacing: 4) {
+            if let date = reading.state.checked {
+              Text(
+                localized("Last check") + " · " + date.formatted(date: .omitted, time: .standard))
+            }
+            Text(localized("Server checks every minute, even with VPN off"))
+              .fixedSize(horizontal: false, vertical: true)
+          }.font(.caption).foregroundStyle(.secondary)
         } else {
-          Text(
-            server.ssh.hostKey == nil
-              ? localized("Connect SSH to start monitoring") : localized("No data")
-          )
-          .foregroundStyle(.secondary)
+          Text(localized("Connect SSH to start monitoring")).foregroundStyle(.secondary)
         }
       } else {
+        HStack {
+          Text("Portwatch").font(.headline)
+          Spacer()
+          settingsButton
+        }
         Text(localized("Add a server"))
       }
       Divider()
       HStack {
-        if let server = servers.first(where: { $0.id == selected }) ?? servers.first {
-          Button(localized("Check now")) { monitor.refresh(server) }.disabled(
-            server.ssh.hostKey == nil || monitor.readings[server.id]?.syncing == true)
-        }
+        Button(localized("Open Portwatch"), action: open)
         Spacer()
-        Button(localized("Open"), action: open).buttonStyle(.borderedProminent)
+        Button(localized("Quit")) { NSApp.terminate(nil) }
       }
-    }.padding().frame(width: 340)
+    }.padding(18).frame(width: 350)
   }
 }

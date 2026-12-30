@@ -92,7 +92,7 @@ func record(db *sql.DB, kind, invocation string, at int64, values map[string]cou
 			return err
 		default:
 			diff, gap = delta(old, current, previous != invocation)
-			gap = gap || at-last > 45 || at <= last
+			gap = gap || at-last >= sampleTimeout || at <= last
 			if gap {
 				reliable = false
 			} else {

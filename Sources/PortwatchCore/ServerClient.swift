@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 package enum SSHFailure: Error {
-  case changed, unavailable, untrusted, configuration, agent, installer
+  case changed, authentication, unavailable, untrusted, configuration, agent, installer
 }
 
 package struct Inventory: Decodable, Sendable {
@@ -50,7 +50,9 @@ package struct ServerClient: Sendable {
     self.directory = directory
   }
 
-  private func run(_ tool: String, args: [String], input: Data? = nil, limit: Double = 18)
+  private func run(
+    _ tool: String, args: [String], input: Data? = nil, limit: Double = 18
+  )
     async throws -> Data
   {
     try await withCheckedThrowingContinuation { continuation in
@@ -99,7 +101,7 @@ package struct ServerClient: Sendable {
     }
     let output = try await run(
       "/usr/bin/ssh-keyscan",
-      args: ["-T", "6", "-t", "ed25519", "-p", String(server.ssh.port), server.host])
+      args: ["-T", "12", "-t", "ed25519", "-p", String(server.ssh.port), server.host])
     let fields =
       String(decoding: output, as: UTF8.self).split(whereSeparator: \.isNewline).first {
         !$0.hasPrefix("#")
@@ -110,10 +112,18 @@ package struct ServerClient: Sendable {
     return fields[1...].joined(separator: " ")
   }
 
-  private func request(_ command: [String], input: Data? = nil) async throws -> Data {
+  private func request(
+    _ command: [String], input: Data? = nil, prompt: URL? = nil, reuse: Bool = false,
+    profileChange: Bool = false, supplied: Data? = nil
+  ) async throws
+    -> Data
+  {
     let endpoint = server.ssh
     guard let pinned = endpoint.hostKey else { throw SSHFailure.untrusted }
-    guard try await scan() == pinned else { throw SSHFailure.changed }
+    guard try await scan() == pinned else {
+      await AdminSession.shared.forget(server.id)
+      throw SSHFailure.changed
+    }
     guard
       endpoint.user.range(of: "^[a-zA-Z_][a-zA-Z0-9_-]{0,62}$", options: .regularExpression) != nil
     else { throw SSHFailure.configuration }
@@ -121,11 +131,13 @@ package struct ServerClient: Sendable {
     let path = directory.appending(path: "known_hosts-" + alias)
     try Data("\(alias) \(pinned)\n".utf8).write(to: path, options: .atomic)
     var args = [
-      "-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o",
+      "-F", "/dev/null", "-T", "-o", prompt == nil ? "BatchMode=yes" : "BatchMode=no", "-o",
+      "StrictHostKeyChecking=yes", "-o",
       "GlobalKnownHostsFile=/dev/null", "-o", "UserKnownHostsFile=\"\(path.path)\"", "-o",
       "HostKeyAlias=\(alias)", "-o", "HostKeyAlgorithms=ssh-ed25519", "-o", "UpdateHostKeys=no",
-      "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes", "-o", "ConnectTimeout=7", "-o",
-      "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2", "-p", String(endpoint.port), "-l",
+      "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes", "-o", "ConnectTimeout=12", "-o",
+      "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
+      "-p", String(endpoint.port), "-l",
       endpoint.user,
     ]
     if input == nil && directory.path.utf8.count < 65 {
@@ -140,14 +152,32 @@ package struct ServerClient: Sendable {
         directory.appending(path: socket).path,
       ]
     }
-    if !endpoint.keyFile.isEmpty {
+    if let prompt {
+      guard input != nil, FileManager.default.isExecutableFile(atPath: prompt.path) else {
+        throw SSHFailure.configuration
+      }
+      args += [
+        "-o", "PreferredAuthentications=password", "-o", "NumberOfPasswordPrompts=1", "-o",
+        "IdentityAgent=none",
+      ]
+    } else if !endpoint.keyFile.isEmpty {
       guard endpoint.keyFile.hasPrefix("/"), !endpoint.keyFile.contains("%") else {
         throw SSHFailure.configuration
       }
       args += ["-o", "IdentitiesOnly=yes", "-i", endpoint.keyFile]
     }
+    if profileChange, let input {
+      let commandArgs = args + ["--", server.host] + command
+      return try await AdminSession.shared.perform(
+        server: server, arguments: args, helper: prompt, supplied: supplied, reuse: reuse
+      ) { socket in
+        let control = ["-S", socket, "-o", "BatchMode=yes", "-o", "ProxyCommand=/usr/bin/false"]
+        return try await run("/usr/bin/ssh", args: control + commandArgs, input: input, limit: 180)
+      }
+    }
     args += ["--", server.host] + command
-    return try await run("/usr/bin/ssh", args: args, input: input, limit: input == nil ? 18 : 180)
+    return try await run(
+      "/usr/bin/ssh", args: args, input: input, limit: input == nil ? 18 : 180)
   }
 
   package func status() async throws -> Status {
@@ -156,6 +186,13 @@ package struct ServerClient: Sendable {
     guard status.schema == 1 else { throw SSHFailure.agent }
     return status
   }
+  package func profiles(revision: String) async throws -> DiscoveredServer {
+    let key = try Data(contentsOf: ProfileSync.keyFile(server.id, directory: directory))
+    let response = try await request(["profiles"])
+    let encoded = try JSONDecoder().decode(Data.self, from: response)
+    return try ProfileSync.decode(encoded, revision: revision, key: key)
+  }
+
   package func sync(_ history: History) async throws {
     var cursor = try await history.cursor()
     for _ in 0..<256 {
@@ -169,6 +206,45 @@ package struct ServerClient: Sendable {
       cursor = page.next
     }
     throw SSHFailure.agent
+  }
+
+  package func discover(resources: URL) async throws -> DiscoveredServer {
+    guard server.ssh.user != "portwatch-read" else { throw SSHFailure.configuration }
+    let source = try Data(contentsOf: resources.appending(path: "discover.py"))
+    let python = ["/usr/bin/python3", "-I", "-B", "-"]
+    let command = server.ssh.user == "root" ? python : ["sudo", "-n"] + python
+    let data = try await request(command, input: source)
+    guard let result = try? JSONDecoder().decode(DiscoveredServer.self, from: data) else {
+      throw DiscoveryError.unsupported
+    }
+    return result
+  }
+
+  package func changeProfile(
+    _ change: ProfileChange, resources: URL, password: Bool, reuse: Bool = false,
+    supplied: Data? = nil
+  ) async throws
+    -> ChangeReport
+  {
+    guard server.ssh.user != "portwatch-read", server.ssh.hostKey != nil else {
+      throw SSHFailure.configuration
+    }
+    let payload = try JSONEncoder().encode(change).base64EncodedString()
+    var script = Data("profile_request='\(payload)'\n".utf8)
+    for name in ["discover.py", "manage.py"] {
+      script.append(try Data(contentsOf: resources.appending(path: name)))
+      script.append(10)
+    }
+    let helper = resources.deletingLastPathComponent().appending(path: "Helpers/PasswordPrompt")
+    let command =
+      (server.ssh.user == "root" ? [] : ["sudo", "-n"]) + [
+        "/usr/bin/systemd-run", "--quiet", "--pipe", "--wait", "--collect", "/usr/bin/python3",
+        "-I", "-B", "-",
+      ]
+    let data = try await request(
+      command, input: script, prompt: password ? helper : nil, reuse: reuse, profileChange: true,
+      supplied: password ? supplied : nil)
+    return try JSONDecoder().decode(ChangeReport.self, from: data)
   }
 
   package enum Operation: String, Sendable {

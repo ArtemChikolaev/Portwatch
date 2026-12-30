@@ -51,7 +51,7 @@ struct ConnectSheet: View {
           List(profiles) { profile in
             let bound = inventory.bind(profile)
             HStack {
-              Text(profile.name)
+              Text(profile.displayName)
               Spacer()
               Text(
                 bound.bindings.count == profile.credentials.count
@@ -101,6 +101,7 @@ struct ConnectSheet: View {
           Button(localized("Save connection")) {
             var next = library
             if let index = next.servers.firstIndex(where: { $0.id == server.id }) {
+              server.ssh.monitoringPaused = nil
               next.servers[index] = server
             }
             if let inventory { next.profiles = profilesMerged(next.profiles, inventory) }

@@ -1,6 +1,7 @@
 import Foundation
 
 package struct Status: Decodable, Sendable {
+  package var profileRevision: String?
   package var schema: Int
   package var version: String
   package var xray: String

@@ -18,6 +18,33 @@ struct Actions: View {
   }
 }
 
+private struct CountryPicker: View {
+  @Binding var server: Server
+  private static let countries: [(code: String, name: String)] = Locale.Region.isoRegions.compactMap
+  { region in
+    let code = region.identifier
+    guard code.count == 2, code.allSatisfy({ $0.isLetter }),
+      let name = Locale.current.localizedString(forRegionCode: code)
+    else { return nil }
+    return (code: code, name: name)
+  }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+
+  var body: some View {
+    Picker(
+      localized("Server country"),
+      selection: Binding(
+        get: { server.linkCountry }, set: { server.countryCode = $0 }
+      )
+    ) {
+      Text(localized("No country prefix")).tag("")
+      Divider()
+      ForEach(Self.countries, id: \.code) { region in
+        Text(region.name + " · " + region.code).tag(region.code)
+      }
+    }
+  }
+}
+
 struct ServerEditor: View {
   @State var server: Server
   let library: Library
@@ -40,6 +67,7 @@ struct ServerEditor: View {
         .title2.bold())
       Form {
         TextField(localized("Name"), text: $server.name)
+        CountryPicker(server: $server)
         TextField(localized("Host or IP"), text: $server.host).disabled(
           library.profiles.contains { $0.serverID == server.id })
         TextField(localized("SSH port"), value: $server.ssh.port, format: .number.grouping(.never))
@@ -95,25 +123,54 @@ struct ProfileEditor: View {
   let library: Library
   let save: (Library) -> Void
   var body: some View {
-    VStack(spacing: 16) {
-      TextField(localized("Name"), text: $profile.name)
+    let alias = profile.alias.trimmingCharacters(in: .whitespacesAndNewlines)
+    VStack(alignment: .leading, spacing: 16) {
+      Text(localized("Edit local name")).font(.title2.bold())
+      if !profile.technicalNames.isEmpty {
+        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+          ForEach(Transport.allCases, id: \.self) { kind in
+            if let value = profile.technicalNames[kind] {
+              GridRow {
+                Text(kind == .vless ? "XHTTP" : "HY2").foregroundStyle(.secondary)
+                Text(value).font(.callout.monospaced()).textSelection(.enabled)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+            }
+          }
+        }
+        Divider()
+      }
+      HStack {
+        TextField(
+          localized("Local name"), text: $profile.alias, prompt: Text(localized("Optional")))
+        if !profile.alias.isEmpty {
+          Button {
+            profile.alias = ""
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+          }
+          .buttonStyle(.plain).help(localized("Clear local name"))
+        }
+      }
+      Text(
+        localized("The profile name appears in links and QR codes. Server logins stay unchanged.")
+      )
+      .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Picker(localized("Device"), selection: $profile.deviceKind) {
         ForEach(DeviceKind.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
       }
       Actions(
         title: localized("Save"),
-        enabled: !profile.name.isEmpty
-          && !library.profiles.contains {
-            $0.serverID == profile.serverID && $0.id != profile.id && $0.name == profile.name
-          }
+        enabled: alias.count <= 100 && alias.rangeOfCharacter(from: .controlCharacters) == nil
       ) {
+        profile.alias = alias
         var next = library
         if let index = next.profiles.firstIndex(where: { $0.id == profile.id }) {
           next.profiles[index] = profile
           save(next)
         }
       }
-    }.padding(22).frame(width: 390)
+    }.padding(22).frame(width: 458)
   }
 }
 

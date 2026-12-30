@@ -16,7 +16,12 @@ import (
 
 var version = "development"
 
-const database = "/var/lib/portwatch/usage.db"
+const (
+	database           = "/var/lib/portwatch/usage.db"
+	collectionInterval = time.Minute
+	// Allow jitter in the two sequential probes, but flag a missed minute.
+	sampleTimeout = int64((collectionInterval + collectionInterval/2) / time.Second)
+)
 
 func listening(protocol string) bool {
 	state := "0A"
@@ -67,12 +72,15 @@ func status(db *sql.DB) map[string]any {
 	if db.QueryRow("SELECT min(at),CASE WHEN count(rate)=2 THEN sum(rate) END,sum(online) FROM health HAVING count(*)=2").Scan(&at, &rate, &online) == nil && at.Valid {
 		result["collected"] = at.Int64
 		result["online"] = online.Int64
-		if rate.Valid && time.Now().Unix()-at.Int64 <= 45 {
+		if rate.Valid && time.Now().Unix()-at.Int64 < sampleTimeout {
 			result["rate"] = rate.Int64
 		}
 	}
 	if db.QueryRow("SELECT max(active) FROM usage").Scan(&active) == nil && active.Valid && active.Int64 > 0 {
 		result["lastActive"] = active.Int64
+	}
+	if _, revision, err := profileData(); err == nil {
+		result["profileRevision"] = revision
 	}
 	return result
 }
@@ -98,16 +106,24 @@ func run(args []string) (any, error) {
 			return nil, err
 		}
 		defer db.Close()
-		ticker := time.NewTicker(15 * time.Second)
+		ticker := time.NewTicker(collectionInterval)
 		defer ticker.Stop()
 		for {
+			current := withMapping(cfg, syncRoot)
 			for _, kind := range []string{"xray", "hysteria"} {
-				if collect(db, cfg, kind) != nil {
+				if collect(db, current, kind) != nil {
 					fmt.Fprintln(os.Stderr, kind, "collection failed")
 				}
 			}
 			<-ticker.C
 		}
+	}
+	if len(args) == 1 && args[0] == "profiles" {
+		data, _, err := profileData()
+		if err != nil {
+			return nil, err
+		}
+		return data, nil
 	}
 	db, err := openStore(database, true)
 	if err != nil {

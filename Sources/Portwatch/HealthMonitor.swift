@@ -66,9 +66,45 @@ private actor TLSCheck {
 struct Reading {
   var state = HealthState()
   var warning: String?
+  var profileRevision: String?
+  var profileNotice: String?
+  var profileWarning = false
   var syncing = false
   var missing = false
+  var rates: (down: Int64, up: Int64)?
+  // A repeated manual refresh may see the same server sample.
+  mutating func updateRates(from previous: Reading) {
+    rates = nil
+    guard !state.unreachable, !previous.state.unreachable, !missing, !previous.missing,
+      let current = state.status, current.rate != nil,
+      let at = current.collected, let before = previous.state.status?.collected,
+      at >= before, before > 0,
+      let latest = totals[.all], let old = previous.totals[.all],
+      !latest.isEmpty, latest.keys == old.keys
+    else { return }
+    let elapsed = at - before
+    if elapsed == 0 {
+      rates = previous.rates
+      return
+    }
+    guard elapsed < 90 else { return }
+    var delta = Traffic()
+    for (id, value) in latest {
+      guard let last = old[id], value.down >= last.down, value.up >= last.up else { return }
+      var change = Traffic()
+      change.up = value.up - last.up
+      change.down = value.down - last.down
+      delta.merge(change)
+    }
+    if !delta.gap { rates = (delta.down / elapsed, delta.up / elapsed) }
+  }
+
   var totals: [Period: [String: Traffic]] = [:]
+  func hasUnmatchedCounters(_ profiles: [Profile]) -> Bool {
+    guard !state.unreachable, let today = totals[.today] else { return false }
+    let linked = Set(profiles.flatMap { $0.bindings.values })
+    return today.contains { !linked.contains($0.key) && $0.value.volume > 0 }
+  }
   func usage(_ profile: Profile, _ period: Period, kind: Transport? = nil) -> Traffic? {
     let credentials = profile.credentials.filter { kind == nil || $0.transport == kind }
     let records = credentials.compactMap { credential in
@@ -82,10 +118,24 @@ struct Reading {
   }
 }
 
+// Use a monotonic clock so wall-clock changes cannot trigger a burst of checks.
+struct CheckSchedule {
+  private var next: ContinuousClock.Instant?
+  private var failures = 0
+
+  func isDue(at now: ContinuousClock.Instant) -> Bool {
+    next.map { now >= $0 } ?? true
+  }
+
+  mutating func record(start: ContinuousClock.Instant, failed: Bool) {
+    failures = failed ? min(failures + 1, 4) : 0
+    next = start.advanced(by: .seconds(min(600, 60 << failures)))
+  }
+}
+
 @Observable @MainActor final class HealthMonitor {
   var readings: [UUID: Reading] = [:]
   var now = Date()
-  var foreground = true { didSet { if foreground && !oldValue { refreshAll() } } }
   var aggregate: Health {
     let values = servers.map { health($0.id) }
     if values.contains(.down) { return .down }
@@ -94,11 +144,12 @@ struct Reading {
   }
   private var servers: [Server] = []
   private var names: [UUID: String] = [:]
-  private var scheduled: [UUID: Date] = [:]
-  private var errors: [UUID: Int] = [:]
+  private var schedules: [UUID: CheckSchedule] = [:]
   private var outages = Set<UUID>()
   private var notified: [UUID: Int64] = [:]
   private let directory = ServerStore.directory
+  weak var store: ServerStore?
+  var editingLibrary = false
   private var running = false
   private let path = NWPathMonitor()
   private var wake: NSObjectProtocol?
@@ -109,7 +160,7 @@ struct Reading {
   func configure(_ library: Library) {
     for server in servers where !library.servers.contains(server) {
       readings[server.id] = nil
-      scheduled[server.id] = nil
+      schedules[server.id] = nil
       histories[server.id] = nil
     }
     servers = library.servers
@@ -120,34 +171,45 @@ struct Reading {
         }.first
     }
     guard !running else {
-      refreshAll()
+      refreshDue()
       return
     }
     running = true
-    path.pathUpdateHandler = { [weak self] _ in Task { @MainActor in self?.refreshAll() } }
+    path.pathUpdateHandler = { [weak self] _ in Task { @MainActor in self?.refreshDue() } }
     path.start(queue: .global(qos: .utility))
     wake = NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-    ) { [weak self] _ in Task { @MainActor in self?.refreshAll() } }
+    ) { [weak self] _ in Task { @MainActor in self?.refreshDue() } }
     Task { [weak self] in
       while let self {
-        self.now = Date()
-        for server in self.servers where (self.scheduled[server.id] ?? .distantPast) <= self.now {
-          self.refresh(server)
-        }
+        self.refreshDue()
         try? await Task.sleep(for: .seconds(2))
       }
     }
   }
-  func refreshAll() { for server in servers { refresh(server) } }
+  private func refreshDue() {
+    // The timer only checks deadlines. Publishing each tick rebuilds the menu and rows.
+    let date = Date()
+    if readings.values.contains(where: { $0.state.value(at: date) != $0.state.value(at: now) }) {
+      now = date
+    }
+    let instant = ContinuousClock.now
+    for server in servers where schedules[server.id]?.isDue(at: instant) != false {
+      refresh(server)
+    }
+  }
+
+  // Manual checks bypass the deadline but never overlap an in-flight check.
   func refresh(_ server: Server) {
     let id = server.id
-    guard server.ssh.hostKey != nil, readings[id]?.syncing != true else { return }
+    guard server.ssh.monitors, readings[id]?.syncing != true else { return }
     readings[id, default: Reading()].syncing = true
-    let start = Date()
+    let start = ContinuousClock.now
     let client = ServerClient(server, directory: directory)
     Task {
-      var reading = readings[id] ?? Reading()
+      let previous = readings[id] ?? Reading()
+      var reading = previous
+      reading.rates = nil
       let file = directory.appending(path: "usage-" + id.uuidString + ".sqlite")
       let history = histories[id] ?? (try? History(at: file))
       histories[id] = history
@@ -159,13 +221,11 @@ struct Reading {
         if let expiry = probe.expiry { status.expiry = expiry }
         reading.state.record(status, external: verified, at: Date())
         reading.warning = verified ? nil : localized("TCP or TLS verification failed")
-        errors[id] = 0
       } catch {
         reading.state.record(nil, external: await tls.verified, at: Date())
         reading.warning =
           (error as? SSHFailure) == .changed
           ? localized("Host key changed. SSH blocked.") : localized("SSH or agent unavailable")
-        errors[id, default: 0] += 1
       }
       guard servers.contains(server) else { return }
       now = Date()
@@ -185,10 +245,40 @@ struct Reading {
         reading.missing = true
       }
       guard servers.contains(server) else { return }
+      if !reading.state.unreachable && !editingLibrary && store != nil,
+        FileManager.default.fileExists(atPath: ProfileSync.keyFile(id, directory: directory).path)
+      {
+        do {
+          guard let revision = reading.state.status?.profileRevision else { throw SSHFailure.agent }
+          if revision != reading.profileRevision || reading.profileWarning {
+            let payload = try await client.profiles(revision: revision)
+            guard servers.contains(server) else { return }
+            if !editingLibrary, let store {
+              let plan = try DiscoveryPlan(payload, server: server, library: store.library)
+              let updated = try plan.synchronized()
+              if updated != store.library {
+                try store.saveSynced(updated)
+                QRCache.cache.removeAllObjects()
+              }
+              reading.profileRevision = revision
+              reading.profileWarning = false
+              reading.profileNotice =
+                plan.missingCount == 0
+                ? localized("Profiles synced")
+                : localized("Missing on VPS · kept locally") + " · \(plan.missingCount)"
+            }
+          }
+        } catch {
+          reading.profileWarning = true
+          reading.profileNotice = localized("Profile sync failed")
+        }
+      }
+      guard servers.contains(server) else { return }
+      reading.updateRates(from: previous)
       reading.syncing = false
       readings[id] = reading
-      let delay = min(600, Double(foreground ? 15 : 60) * pow(2, Double(min(errors[id] ?? 0, 5))))
-      scheduled[id] = start.addingTimeInterval(delay)
+      schedules[id, default: CheckSchedule()].record(
+        start: start, failed: reading.state.unreachable)
     }
   }
   private func notify(_ server: Server, _ state: HealthState) {
