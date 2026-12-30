@@ -156,14 +156,18 @@ func collect(db *sql.DB, cfg config, kind string) error {
 			return err
 		}
 		// A missing user after restart may not have sent a single byte yet.
-		// Only seed absent counters when we know this invocation has no baseline.
+		// Keep zeros current, but never lower a previously observed positive counter.
 		for _, id := range ids {
 			if _, found := values[id]; found {
 				continue
 			}
 			var previous string
-			err = db.QueryRow("SELECT invocation FROM baseline WHERE id=?", id).Scan(&previous)
-			if errors.Is(err, sql.ErrNoRows) || err == nil && previous != invocation {
+			var old counter
+			err = db.QueryRow("SELECT invocation,up,down FROM baseline WHERE id=?", id).Scan(&previous, &old.Up, &old.Down)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if previous != invocation || old == (counter{}) {
 				values[id] = counter{}
 			}
 		}

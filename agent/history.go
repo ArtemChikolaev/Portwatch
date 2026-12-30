@@ -146,6 +146,9 @@ func compact(tx *sql.Tx, at int64) error {
 	if _, err = tx.Exec("DELETE FROM usage WHERE (span=60 AND start<?) OR start<?", cutoff, time.Unix(day, 0).UTC().AddDate(-1, 0, 0).Unix()); err != nil {
 		return err
 	}
+	if _, err = tx.Exec("DELETE FROM baseline WHERE at<?", time.Unix(day, 0).UTC().AddDate(-1, 0, 0).Unix()); err != nil {
+		return err
+	}
 	_, err = tx.Exec("UPDATE history SET compacted=?", day)
 	return err
 }

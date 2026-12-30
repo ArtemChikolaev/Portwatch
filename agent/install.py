@@ -28,6 +28,8 @@ CONFIG = Path("/etc/portwatch/collector.json")
 READER = Path("/var/lib/portwatch-read/.ssh/authorized_keys")
 SOCKET = "/run/portwatch-xray/stats.sock"
 ADDRESS = "127.0.0.1:19091"
+RULES = CONFIG.parent / "stats.nft"
+TABLE = "portwatch_local"
 steps = []
 
 
@@ -171,7 +173,7 @@ def backup(files, hy_unit):
             info = path.stat()
             (folder/str(index)).write_bytes(path.read_bytes())
             saved[str(path)] = [str(index),info.st_mode&0o777,info.st_uid,info.st_gid]
-    state=dict(files=saved,unit=hy_unit,active=field("portwatch.service","ActiveState")=="active",
+    state=dict(files=saved,unit=hy_unit,managed_filter=True,active=field("portwatch.service","ActiveState")=="active",
                enabled=field("portwatch.service","UnitFileState")=="enabled")
     (folder/"state.json").write_bytes(encode(state))
     (ROOT/"latest").write_text(folder.name)
@@ -188,6 +190,8 @@ def restore(folder):
             path.unlink(missing_ok=True)
         else:
             atomic(path,(folder/metadata[0]).read_bytes(),*metadata[1:])
+    if not RULES.exists() and state.get("managed_filter"):
+        run("nft","delete","table","inet",TABLE,check=False)
     run("systemctl","daemon-reload")
     run("systemctl","restart","xray.service",state["unit"])
     if state["enabled"]:
@@ -261,9 +265,21 @@ IPAddressAllow=localhost
 [Install]
 WantedBy=multi-user.target
 """
-    files={}
+    require(shutil.which("nft")=="/usr/sbin/nft", "nftables required")
+    if not RULES.exists():
+        require("table inet "+TABLE not in run("nft","list","tables"),"unmanaged filter table")
+        require(not run("ss","-Hlnt","sport = :19091") or CONFIG.exists(), "stats port in use")
+    rules=f"""add table inet {TABLE}
+flush table inet {TABLE}
+add chain inet {TABLE} output {{ type filter hook output priority -5; policy accept; }}
+add rule inet {TABLE} output ip daddr 127.0.0.1 tcp dport 19091 meta skuid != "portwatch" reject
+"""
+    filter_unit=UNIT/(hy_unit+".d")/"portwatch.conf"
+    files={
+        RULES:(rules.encode(),0o600,0,0),
+        filter_unit:(f"[Service]\nExecStartPre=+/usr/sbin/nft -f {RULES}\n".encode(),0o644,0,0)
+    }
     for path,data in [(xpath,encode(xray)),(hpath,yaml.safe_dump(hy,sort_keys=False).encode())]:
-        info=path.stat()
         user=field("xray.service" if path==xpath else hy_unit,"User") or "root"
         group=field("xray.service" if path==xpath else hy_unit,"Group") or pwd.getpwnam(user).pw_gid
         files[path]=(data,0o640 if user!="root" else 0o600,0,group)
@@ -273,7 +289,13 @@ WantedBy=multi-user.target
     files[UNIT/"xray.service.d/portwatch.conf"]=(dropin.encode(),0o644,0,0)
     files[UNIT/"portwatch.service"]=(service.encode(),0o644,0,0)
     files[READER]=(f'restrict,command="{BINARY} forced" {key}\n'.encode(),0o644,0,0)
+    for path in files:
+        if path not in (xpath,hpath) and path.exists():
+            require((ROOT/"portwatch.managed").is_file(), "unmanaged installation")
+        require(not path.is_symlink() and path.parent.resolve()==path.parent, "unsafe managed path")
     changes=[path for path,spec in files.items() if not path.exists() or path.read_bytes()!=spec[0] or path.stat().st_mode&0o777!=spec[1]]
+    if RULES in changes:
+        report["diff"]+="+ restrict 127.0.0.1:19091/tcp to collector UID (nftables)\n"
     report["diff"]+="".join("+ update "+str(path)+"\n" for path in changes)
     if mode=="--dry-run" or not changes:
         return report
@@ -288,17 +310,18 @@ WantedBy=multi-user.target
         run("systemctl","daemon-reload")
         if xpath in changes or UNIT/"xray.service.d/portwatch.conf" in changes:
             run("systemctl","restart","xray.service")
-        if hpath in changes:
+        if hpath in changes or RULES in changes or filter_unit in changes:
             run("systemctl","restart",hy_unit)
         time.sleep(2)
         require(field(hy_unit,"ActiveState")=="active" and has_port("u") and has_port("t"),"VPN startup failed")
         steps.append("services started")
         run("systemctl","enable","portwatch.service")
+        probe_start=int(time.time())
         run("systemctl","restart","portwatch.service")
         for _ in range(12):
             time.sleep(1)
             raw=run("runuser","-u","portwatch-read","--",str(BINARY),"status",check=False)
-            if raw and json.loads(raw).get("collected",0)>=started:
+            if raw and json.loads(raw).get("collected",0)>=probe_start:
                 break
         else:
             raise RuntimeError("stats probe failed")
@@ -313,7 +336,6 @@ WantedBy=multi-user.target
 
 
 if __name__=="__main__":
-    started=int(time.time())
     try:
         print(json.dumps(main()))
     except Exception as error:

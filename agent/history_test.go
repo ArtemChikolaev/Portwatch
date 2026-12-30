@@ -100,3 +100,33 @@ func TestForced(t *testing.T) {
 		}
 	}
 }
+
+func TestPagingAndLostSamples(t *testing.T) {
+	db, err := openStore(t.TempDir()+"/test.db", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	values := map[string]counter{}
+	for index := 0; index < 2001; index++ {
+		values[fmt.Sprint(index)] = counter{10, 20}
+	}
+	if err = record(db, "xray", "generation", 1800000000, values, 0); err != nil {
+		t.Fatal(err)
+	}
+	first, err := usage(db, 0)
+	if err != nil || len(first.Items) != 2000 || !first.More {
+		t.Fatal("first page", err)
+	}
+	last, err := usage(db, first.Next)
+	if err != nil || len(last.Items) != 1 || last.More {
+		t.Fatal("last page", err)
+	}
+	if err = record(db, "xray", "generation", 1800000090, map[string]counter{"0": {32, 68}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	result, err := usage(db, last.Next)
+	if err != nil || len(result.Items) != 1 || !result.Items[0].Gap || result.Items[0].Up != 22 || result.Items[0].Down != 48 {
+		t.Fatal(result, err)
+	}
+}
