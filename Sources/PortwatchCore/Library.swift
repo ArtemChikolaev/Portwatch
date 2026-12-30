@@ -137,7 +137,12 @@ package struct LinkTemplate: Codable, Equatable, Sendable {
       components.user = String(pieces[0])
       if pieces.count == 2 { components.password = String(pieces[1]) }
     }
-    if !items.isEmpty { components.queryItems = items }
+    if !items.isEmpty {
+      components.queryItems = items
+      // Some clients use form decoding, where an unescaped plus becomes a space.
+      components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(
+        of: "+", with: "%2B")
+    }
     return components.string
   }
 }

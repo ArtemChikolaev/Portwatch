@@ -38,7 +38,14 @@ package struct ImportPreview {
         $0.transport == kind && $0.identity == link.credential.identity
       }
     }
-    let name = link.name ?? known?.name ?? "\(kind.rawValue) · \(number)"
+    var numberForName = number
+    var name = link.name ?? known?.name ?? "\(kind.rawValue) · \(numberForName)"
+    if link.name == nil && known == nil {
+      while siblings.contains(where: { $0.name == name }) {
+        numberForName += 1
+        name = "\(kind.rawValue) · \(numberForName)"
+      }
+    }
     let byName = siblings.first { $0.name == name }
     var profile = known ?? byName ?? Profile(serverID: server.id, name: name)
     let variant = link.credential.variants[0]

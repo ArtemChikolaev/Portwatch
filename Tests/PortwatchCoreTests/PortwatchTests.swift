@@ -123,3 +123,36 @@ func keychainAcrossLaunches() throws {
     try store.save(Library())
   }
 }
+
+@Test func distinctUnlabelledImportsAndEscaping() throws {
+  let first = ImportPreview(udp, into: Library())
+  let second = ImportPreview(
+    udp.replacingOccurrences(of: "//fixture-only", with: "//second-fixture"), into: first.library)
+  #expect(second.library.profiles.count == 2)
+  #expect(Set(second.library.profiles.map(\.name)).count == 2)
+  let access = try Access(udp + "&sni=host.example.org&extra=a%2Bb%26c")
+  let raw = try #require(
+    access.template.generate(
+      host: access.host, name: "Телефон #1", credential: access.credential, variant: "udp"))
+  #expect(raw.contains("a%2Bb%26c"))
+  #expect(try Access(raw).name == "Телефон #1")
+}
+
+@MainActor @Test func notesAndFutureSchema() throws {
+  let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: url) }
+  let vault = Vault()
+  let store = try ServerStore(directory: url, secrets: vault)
+  var server = Server(name: "Fixture", host: "example.org")
+  server.notes = "private-fixture"
+  var library = Library()
+  library.servers = [server]
+  try store.save(library)
+  let metadata = url.appending(path: "servers.json")
+  let json = try String(contentsOf: metadata, encoding: .utf8)
+  #expect(!json.contains(server.notes))
+  #expect(try ServerStore(directory: url, secrets: vault).library == library)
+  try json.replacingOccurrences(of: "\"schema\":2", with: "\"schema\":99").write(
+    to: metadata, atomically: true, encoding: .utf8)
+  #expect(throws: Error.self) { try ServerStore(directory: url, secrets: vault) }
+}

@@ -107,6 +107,10 @@ package struct Traffic: Sendable {
   package var active: Int64 = 0
   package init() {}
   package mutating func merge(_ other: Self) {
+    guard up <= Int64.max - other.up, down <= Int64.max - other.down else {
+      gap = true
+      return
+    }
     up += other.up
     down += other.down
     gap = gap || other.gap

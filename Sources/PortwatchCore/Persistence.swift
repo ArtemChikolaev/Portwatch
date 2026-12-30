@@ -65,6 +65,7 @@ private struct Secrets: Codable {
   }
   var profiles: [UUID: Entry]
   var templates: [UUID: [String: LinkTemplate]]
+  var notes: [UUID: String]?
 }
 
 @MainActor @Observable package final class ServerStore {
@@ -91,6 +92,10 @@ private struct Secrets: Codable {
       for reference in references { data.append(try secrets.read(reference)) }
       let payload = try JSONDecoder().decode(Secrets.self, from: data)
       library.templates = payload.templates
+      for index in library.servers.indices {
+        let id = library.servers[index].id
+        if let note = payload.notes?[id] { library.servers[index].notes = note }
+      }
       library.profiles = try metadata.profiles.map { entry in
         guard let secret = payload.profiles[entry.id] else {
           throw CocoaError(.fileReadCorruptFile)
@@ -119,6 +124,12 @@ private struct Secrets: Codable {
     }
     var payload = Secrets(profiles: [:], templates: next.templates)
     var metadata = Metadata(schema: 2, servers: next.servers, profiles: [], references: [])
+    for index in metadata.servers.indices where !metadata.servers[index].notes.isEmpty {
+      let server = metadata.servers[index]
+      if payload.notes == nil { payload.notes = [:] }
+      payload.notes?[server.id] = server.notes
+      metadata.servers[index].notes = ""
+    }
     for profile in next.profiles {
       payload.profiles[profile.id] = .init(
         name: profile.name, credentials: profile.credentials, originals: profile.originals)
@@ -129,7 +140,7 @@ private struct Secrets: Codable {
     }
     // Publish the new references only after every Keychain write succeeds.
     do {
-      if !next.profiles.isEmpty {
+      if !next.profiles.isEmpty || payload.notes != nil {
         let data = try JSONEncoder().encode(payload)
         for offset in stride(from: 0, to: data.count, by: 3000) {
           let reference = UUID()

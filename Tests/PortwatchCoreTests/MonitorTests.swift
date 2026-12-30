@@ -120,3 +120,25 @@ func changedVMHostKey() async throws {
   #expect(try await client.scan() != server.ssh.hostKey)
   await #expect(throws: SSHFailure.changed) { try await client.status() }
 }
+
+@Test func historyChangeAndRollback() async throws {
+  let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: url) }
+  let history = try History(at: url)
+  let minute = UsagePage.Item(
+    id: "test", start: 60, span: 60, up: 10, down: 20, gap: false, active: 70)
+  var page = UsagePage(schema: 1, history: "first", next: 1, more: false, items: [minute])
+  try await history.apply(page, requested: 0)
+  page.items[0].up = 90
+  page.items.append(minute)
+  page.items[1].up = -1
+  page.next = 2
+  await #expect(throws: History.Failure.database) { try await history.apply(page, requested: 1) }
+  #expect(try await history.cursor() == 1)
+  #expect(try await history.totals(at: Date())[.all]?["test"]?.up == 10)
+  page.history = "second"
+  page.items = []
+  await #expect(throws: History.Failure.reset) { try await history.apply(page, requested: 1) }
+  try await history.apply(page, requested: 0)
+  #expect(try await history.totals(at: Date()).isEmpty)
+}
