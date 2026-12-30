@@ -2,9 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift test
+(cd agent && go test ./...)
+./scripts/agent.sh
 for arch in arm64 x86_64; do swift build -c release --arch "$arch"; done
 app="dist/Portwatch.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "$app/Contents/Resources"
+cp agent/install.py .build/agents/portwatch-agent-{arm64,amd64} "$app/Contents/Resources/"
 swift scripts/icon.swift .build/Portwatch.iconset
 iconutil -c icns .build/Portwatch.iconset -o "$app/Contents/Resources/Portwatch.icns"
 cp Resources/Info.plist "$app/Contents/"
