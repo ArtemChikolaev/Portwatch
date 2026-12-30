@@ -9,8 +9,11 @@ app="dist/Portwatch.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "$app/Contents/Resources"
 cp agent/install.py .build/agents/portwatch-agent-{arm64,amd64} "$app/Contents/Resources/"
-swift scripts/icon.swift .build/Portwatch.iconset
-iconutil -c icns .build/Portwatch.iconset -o "$app/Contents/Resources/Portwatch.icns"
+if [[ ! -f .build/Portwatch.icns || scripts/icon.swift -nt .build/Portwatch.icns ]]; then
+    swift scripts/icon.swift .build/Portwatch.iconset
+    iconutil -c icns .build/Portwatch.iconset -o .build/Portwatch.icns
+fi
+cp .build/Portwatch.icns "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/"
 version=$(cat VERSION)
 for key in CFBundleVersion CFBundleShortVersionString; do
@@ -22,10 +25,10 @@ lipo -create .build/{arm64,x86_64}-apple-macosx/release/Portwatch -output "$bin"
 lipo "$bin" -verify_arch x86_64 arm64
 # SwiftPM can embed an absolute toolchain library search path. Keep system Swift only.
 while IFS= read -r path; do
-    if [[ "$path" = /* && "$path" != /usr/lib/swift ]]; then
+    if [[ "$path" = /*.xctoolchain/usr/lib/swift*/macosx ]]; then
         install_name_tool -delete_rpath "$path" "$bin"
     fi
-done < <(otool -arch all -l "$bin" | awk '/cmd LC_RPATH/{getline; getline; print $2}' | sort -u)
+done < <(otool -arch all -l "$bin" | awk '/cmd LC_RPATH/{getline; getline; sub(/^ *path /,""); sub(/ \(offset .*/,""); print}' | sort -u)
 codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 echo "$app"
