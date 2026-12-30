@@ -1,140 +1,156 @@
 import Foundation
-import Security
 import Observation
+import Security
 
 package protocol SecretStore {
   func read(_ reference: UUID) throws -> Data
-  func insert(_ data:Data, at reference:UUID) throws
-  func remove(_ reference:UUID) throws
+  func insert(_ data: Data, at reference: UUID) throws
+  func remove(_ reference: UUID) throws
 }
 
 package struct Keychain: SecretStore {
   package init() {}
-  private func query(_ id: UUID) -> [String:Any] {
-    [kSecClass as String:kSecClassGenericPassword,
-     kSecAttrService as String:"com.artemchikolaev.Portwatch.library",
-     kSecAttrAccount as String:id.uuidString,
-     kSecAttrSynchronizable as String:false]
+  private func query(_ id: UUID) -> [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.artemchikolaev.Portwatch.library",
+      kSecAttrAccount as String: id.uuidString,
+      kSecAttrSynchronizable as String: false,
+    ]
   }
-  private func check(_ code:OSStatus) throws {
-    guard code == errSecSuccess else {throw NSError(domain:NSOSStatusErrorDomain,code:Int(code))}
+  private func check(_ code: OSStatus) throws {
+    guard code == errSecSuccess else {
+      throw NSError(domain: NSOSStatusErrorDomain, code: Int(code))
+    }
   }
-  package func read(_ reference:UUID) throws -> Data {
+  package func read(_ reference: UUID) throws -> Data {
     var request = query(reference)
-    request[kSecReturnData as String]=true
-    var item:CFTypeRef?
-    try check(SecItemCopyMatching(request as CFDictionary,&item))
-    guard let data = item as? Data else {throw CocoaError(.fileReadCorruptFile)}
+    request[kSecReturnData as String] = true
+    var item: CFTypeRef?
+    try check(SecItemCopyMatching(request as CFDictionary, &item))
+    guard let data = item as? Data else { throw CocoaError(.fileReadCorruptFile) }
     return data
   }
-  package func insert(_ data:Data,at reference:UUID) throws {
+  package func insert(_ data: Data, at reference: UUID) throws {
     var request = query(reference)
-    request[kSecAttrAccessible as String]=kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-    request[kSecValueData as String]=data
-    try check(SecItemAdd(request as CFDictionary,nil))
+    request[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    request[kSecValueData as String] = data
+    try check(SecItemAdd(request as CFDictionary, nil))
   }
-  package func remove(_ reference:UUID) throws {
+  package func remove(_ reference: UUID) throws {
     let code = SecItemDelete(query(reference) as CFDictionary)
-    if code != errSecItemNotFound {try check(code)}
+    if code != errSecItemNotFound { try check(code) }
   }
 }
 
 private struct Metadata: Codable {
   struct Entry: Codable {
-    var id:UUID
-    var serverID:UUID
-    var createdAt:Date
-    var deviceKind:DeviceKind
-    var bindings:[Transport:String]?
+    var id: UUID
+    var serverID: UUID
+    var createdAt: Date
+    var deviceKind: DeviceKind
+    var bindings: [Transport: String]?
   }
-  var schema:Int
-  var servers:[Server]
-  var profiles:[Entry]
-  var references:[UUID]
+  var schema: Int
+  var servers: [Server]
+  var profiles: [Entry]
+  var references: [UUID]
 }
 
 private struct Secrets: Codable {
-  struct Entry:Codable {
-    var name:String
-    var credentials:[Credential]
-    var originals:[String:String]
+  struct Entry: Codable {
+    var name: String
+    var credentials: [Credential]
+    var originals: [String: String]
   }
-  var profiles:[UUID:Entry]
-  var templates:[UUID:[String:LinkTemplate]]
+  var profiles: [UUID: Entry]
+  var templates: [UUID: [String: LinkTemplate]]
 }
 
 @MainActor @Observable package final class ServerStore {
-  package static let directory = URL.applicationSupportDirectory.appending(path:"Portwatch",directoryHint:.isDirectory)
+  package static let directory = URL.applicationSupportDirectory.appending(
+    path: "Portwatch", directoryHint: .isDirectory)
   package private(set) var library = Library()
   package private(set) var cleanupFailed = false
   private let file: URL
   private let secrets: any SecretStore
-  private var references:[UUID] = []
-  package init(directory:URL = ServerStore.directory, secrets:any SecretStore = Keychain()) throws {
-    file = directory.appending(path:"servers.json")
-    self.secrets=secrets
-    try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
-    guard FileManager.default.fileExists(atPath:file.path) else {return}
-    let metadata = try JSONDecoder().decode(Metadata.self,from:Data(contentsOf:file))
-    guard (1...2).contains(metadata.schema) else {throw CocoaError(.fileReadUnsupportedScheme)}
+  private var references: [UUID] = []
+  package init(directory: URL = ServerStore.directory, secrets: any SecretStore = Keychain()) throws
+  {
+    file = directory.appending(path: "servers.json")
+    self.secrets = secrets
+    try FileManager.default.createDirectory(
+      at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    guard FileManager.default.fileExists(atPath: file.path) else { return }
+    let metadata = try JSONDecoder().decode(Metadata.self, from: Data(contentsOf: file))
+    guard (1...2).contains(metadata.schema) else { throw CocoaError(.fileReadUnsupportedScheme) }
     references = metadata.references
-    library.servers=metadata.servers
+    library.servers = metadata.servers
     if !references.isEmpty {
       var data = Data()
-      for reference in references {data.append(try secrets.read(reference))}
-      let payload = try JSONDecoder().decode(Secrets.self,from:data)
-      library.templates=payload.templates
+      for reference in references { data.append(try secrets.read(reference)) }
+      let payload = try JSONDecoder().decode(Secrets.self, from: data)
+      library.templates = payload.templates
       library.profiles = try metadata.profiles.map { entry in
-        guard let secret = payload.profiles[entry.id] else {throw CocoaError(.fileReadCorruptFile)}
-        var profile = Profile(serverID:entry.serverID,name:secret.name)
-        profile.id=entry.id
-        profile.createdAt=entry.createdAt
-        profile.deviceKind=entry.deviceKind
-        profile.bindings=entry.bindings ?? [:]
-        profile.credentials=secret.credentials
-        profile.originals=secret.originals
+        guard let secret = payload.profiles[entry.id] else {
+          throw CocoaError(.fileReadCorruptFile)
+        }
+        var profile = Profile(serverID: entry.serverID, name: secret.name)
+        profile.id = entry.id
+        profile.createdAt = entry.createdAt
+        profile.deviceKind = entry.deviceKind
+        profile.bindings = entry.bindings ?? [:]
+        profile.credentials = secret.credentials
+        profile.originals = secret.originals
         return profile
       }
-    } else if !metadata.profiles.isEmpty {throw CocoaError(.fileReadCorruptFile)}
-    if metadata.schema == 1 {try save(library)}
+    } else if !metadata.profiles.isEmpty {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    if metadata.schema == 1 { try save(library) }
   }
 
-  package func save(_ next:Library) throws {
+  package func save(_ next: Library) throws {
     var next = next
     for server in next.servers {
-      let variants = Set(next.profiles.filter{$0.serverID==server.id}.flatMap(\.variants))
-      next.templates[server.id] = next.templates[server.id]?.filter{variants.contains($0.key)}
-      if variants.isEmpty { next.templates[server.id]=nil }
+      let variants = Set(next.profiles.filter { $0.serverID == server.id }.flatMap(\.variants))
+      next.templates[server.id] = next.templates[server.id]?.filter { variants.contains($0.key) }
+      if variants.isEmpty { next.templates[server.id] = nil }
     }
-    var payload = Secrets(profiles:[:],templates:next.templates)
-    var metadata = Metadata(schema:2,servers:next.servers,profiles:[],references:[])
+    var payload = Secrets(profiles: [:], templates: next.templates)
+    var metadata = Metadata(schema: 2, servers: next.servers, profiles: [], references: [])
     for profile in next.profiles {
-      payload.profiles[profile.id] = .init(name:profile.name,credentials:profile.credentials,originals:profile.originals)
-      metadata.profiles.append(.init(id:profile.id,serverID:profile.serverID,createdAt:profile.createdAt,deviceKind:profile.deviceKind,bindings:profile.bindings))
+      payload.profiles[profile.id] = .init(
+        name: profile.name, credentials: profile.credentials, originals: profile.originals)
+      metadata.profiles.append(
+        .init(
+          id: profile.id, serverID: profile.serverID, createdAt: profile.createdAt,
+          deviceKind: profile.deviceKind, bindings: profile.bindings))
     }
     // Publish the new references only after every Keychain write succeeds.
     do {
       if !next.profiles.isEmpty {
         let data = try JSONEncoder().encode(payload)
-        for offset in stride(from:0,to:data.count,by:3000) {
+        for offset in stride(from: 0, to: data.count, by: 3000) {
           let reference = UUID()
-          try secrets.insert(data.subdata(in:offset..<min(data.count,offset+3000)),at:reference)
+          try secrets.insert(
+            data.subdata(in: offset..<min(data.count, offset + 3000)), at: reference)
           metadata.references.append(reference)
         }
       }
-      try JSONEncoder().encode(metadata).write(to:file,options:.atomic)
+      try JSONEncoder().encode(metadata).write(to: file, options: .atomic)
     } catch {
       cleanup(metadata.references)
       throw error
     }
     let old = references
-    references=metadata.references
-    library=next
+    references = metadata.references
+    library = next
     cleanup(old)
   }
-  private func cleanup(_ obsolete:[UUID]) {
+  private func cleanup(_ obsolete: [UUID]) {
     for reference in obsolete {
-      do { try secrets.remove(reference) } catch { cleanupFailed=true }
+      do { try secrets.remove(reference) } catch { cleanupFailed = true }
     }
   }
 }
