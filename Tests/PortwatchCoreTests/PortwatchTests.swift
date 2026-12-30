@@ -105,3 +105,21 @@ final class Vault: SecretStore {
   try migrated.save(Library())
   #expect(vault.data.isEmpty)
 }
+
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["PW_KEYCHAIN_LAB"] != nil))
+func keychainAcrossLaunches() throws {
+  let directory = URL(
+    fileURLWithPath: try #require(ProcessInfo.processInfo.environment["PW_KEYCHAIN_LAB"])
+  )
+  .appending(path: "keychain-lab")
+  let store = try ServerStore(directory: directory)
+  if ProcessInfo.processInfo.environment["PW_LAB_WRITE"] == "1" {
+    let preview = ImportPreview(udp + "\n" + vless(UUID()), into: Library())
+    try store.save(preview.library)
+  } else {
+    #expect(store.library.servers.count == 2)
+    #expect(store.library.profiles.count == 2)
+    #expect(store.library.profiles.first?.originals["udp"] == udp)
+    try store.save(Library())
+  }
+}

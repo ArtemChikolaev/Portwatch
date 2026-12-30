@@ -123,8 +123,8 @@ struct Dashboard: View {
         ConnectSheet(server: server, library: library) { next in _ = save(next) }
       case .links(let input, let source):
         ImportSheet(input: input, library: library) { preview in
+          let changed = preview.library.profiles.first { !library.profiles.contains($0) }
           if save(preview.library) {
-            let changed = preview.library.profiles.first { !library.profiles.contains($0) }
             selected = changed?.serverID ?? selected ?? preview.library.servers.first?.id
             if preview.lines.allSatisfy(\.accepted) { trash = source }
           }
@@ -303,7 +303,12 @@ struct ServerDetail: View {
         TableColumn(L("Traffic") + " · UTC") { profile in
           if let traffic = reading.usage(profile, period) {
             Text(pair(traffic)).monospacedDigit().help(
-              traffic.gap ? L("History incomplete") : L("Upload / download"))
+              profile.credentials.map { credential in
+                let name = credential.transport == .vless ? "VLESS" : "Hysteria 2"
+                return name + " · "
+                  + (reading.usage(profile, period, kind: credential.transport).map(pair)
+                    ?? L("No data"))
+              }.joined(separator: "\n"))
           } else {
             Text(profile.bindings.isEmpty ? L("Not linked") : L("No data")).foregroundStyle(
               .secondary)

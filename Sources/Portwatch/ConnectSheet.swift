@@ -108,7 +108,7 @@ struct ConnectSheet: View {
     }.padding(22).frame(width: 610).disabled(running).interactiveDismissDisabled(running)
       .alert(L("Restart VPN services?"), isPresented: $confirm) {
         Button(L("Install agent"), role: .destructive) { perform(.install) }
-        Cancel()
+        Button(L("Cancel"), role: .cancel) {}
       } message: {
         Text(
           L("Active connections may briefly disconnect. A backup will be created before changes."))
@@ -159,6 +159,7 @@ struct ConnectSheet: View {
         if operation == .inventory {
           inventory = result
         } else {
+          server.ssh.user = "portwatch-read"
           preview = result
           installed = operation == .install
         }

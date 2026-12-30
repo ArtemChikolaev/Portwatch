@@ -92,10 +92,31 @@ func loopbackVM() async throws {
   let preview = try await admin.administer(
     .preview, resources: root, previous: inventory,
     publicKey: Data(contentsOf: root.appending(path: "read.pub")))
-  #expect(preview.diff.isEmpty)
+  if ProcessInfo.processInfo.environment["PW_INSTALL_LAB"] == "1" && !preview.diff.isEmpty {
+    let report = try await admin.administer(
+      .install, resources: root, previous: inventory,
+      publicKey: Data(contentsOf: root.appending(path: "read.pub")))
+    #expect(report.steps?.last == "collector ready")
+  } else {
+    #expect(preview.diff.isEmpty)
+  }
   var profile = Profile(serverID: server.id, name: "lab")
   profile.credentials = [.hysteria2(auth: "fixture0:test-only0")]
   let bound = inventory.bind(profile)
   let identifier = try #require(bound.bindings[.hysteria2])
   #expect((totals[.all]?[identifier]?.down ?? 0) > 0)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PW_ROTATION_LAB"] != nil))
+func changedVMHostKey() async throws {
+  let root = URL(
+    fileURLWithPath: try #require(ProcessInfo.processInfo.environment["PW_ROTATION_LAB"]))
+  var server = Server(name: "isolated lab", host: "127.0.0.1")
+  server.ssh.port = 51287
+  server.ssh.keyFile = root.appending(path: "read").path
+  server.ssh.hostKey = try String(contentsOf: root.appending(path: "pin"), encoding: .utf8)
+    .trimmingCharacters(in: .whitespacesAndNewlines)
+  let client = ServerClient(server, directory: root)
+  #expect(try await client.scan() != server.ssh.hostKey)
+  await #expect(throws: SSHFailure.changed) { try await client.status() }
 }

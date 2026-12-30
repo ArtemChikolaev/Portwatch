@@ -4,10 +4,15 @@ import PortwatchCore
 import SwiftUI
 import UserNotifications
 
+private struct TLSResult: Sendable {
+  let verified: Bool
+  let expiry: Int64?
+}
+
 private actor TLSCheck {
-  private var result: CheckedContinuation<Bool, Never>?
+  private var result: CheckedContinuation<TLSResult, Never>?
   private var connection: NWConnection?
-  func check(host: String, sni: String?) async -> Bool {
+  func check(host: String, sni: String?) async -> TLSResult {
     let options = NWProtocolTLS.Options()
     if let sni { sec_protocol_options_set_tls_server_name(options.securityProtocolOptions, sni) }
     let connection = NWConnection(
@@ -30,7 +35,28 @@ private actor TLSCheck {
     }
   }
   private func finish(_ success: Bool) {
-    result?.resume(returning: success)
+    var expiry: Int64?
+    if success,
+      let metadata = connection?.metadata(definition: NWProtocolTLS.definition)
+        as? NWProtocolTLS.Metadata
+    {
+      // The public leaf is authoritative when systemd blocks the agent's loopback handshake.
+      var leaf = true
+      sec_protocol_metadata_access_peer_certificate_chain(metadata.securityProtocolMetadata) {
+        item in
+        guard leaf else { return }
+        leaf = false
+        let certificate = sec_certificate_copy_ref(item).takeRetainedValue()
+        let key = kSecOIDX509V1ValidityNotAfter as String
+        guard
+          let values = SecCertificateCopyValues(certificate, [key] as CFArray, nil)
+            as? [String: [String: Any]],
+          let seconds = values[key]?[kSecPropertyKeyValue as String] as? Double
+        else { return }
+        expiry = Int64(Date(timeIntervalSinceReferenceDate: seconds).timeIntervalSince1970)
+      }
+    }
+    result?.resume(returning: TLSResult(verified: success, expiry: expiry))
     result = nil
     connection?.cancel()
     connection = nil
@@ -89,7 +115,9 @@ struct Reading {
     servers = library.servers
     for server in servers {
       names[server.id] =
-        library.templates[server.id]?.values.flatMap(\.options).first { $0.name == "sni" }?.value
+        XHTTPMode.allCases.lazy.compactMap { mode in
+          library.templates[server.id]?[mode.rawValue]?.options.first { $0.name == "sni" }?.value
+        }.first
     }
     guard !running else {
       refreshAll()
@@ -125,13 +153,15 @@ struct Reading {
       histories[id] = history
       async let tls = TLSCheck().check(host: server.host, sni: names[id])
       do {
-        let status = try await client.status()
-        let verified = await tls
+        var status = try await client.status()
+        let probe = await tls
+        let verified = probe.verified
+        if let expiry = probe.expiry { status.expiry = expiry }
         reading.state.record(status, external: verified, at: Date())
         reading.warning = verified ? nil : L("TCP or TLS verification failed")
         errors[id] = 0
       } catch {
-        reading.state.record(nil, external: await tls, at: Date())
+        reading.state.record(nil, external: await tls.verified, at: Date())
         reading.warning =
           (error as? SSHFailure) == .changed
           ? L("Host key changed. SSH blocked.") : L("SSH or agent unavailable")

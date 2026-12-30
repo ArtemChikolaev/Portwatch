@@ -74,8 +74,10 @@ package actor History {
         return
       }
       for item in page.items {
-        guard [60, 86400].contains(item.span), item.start >= 0, item.start % item.span == 0,
-          item.up >= 0, item.down >= 0, item.id.count <= 64
+        guard [60, 86400].contains(item.span), item.start >= 0, item.start <= 253_402_214_400,
+          item.start % item.span == 0,
+          item.up >= 0, item.down >= 0, item.active >= 0, item.active <= 253_402_300_800,
+          item.id.count <= 64
         else { throw Failure.database }
         if item.span == 86400 {
           try execute(

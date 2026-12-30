@@ -60,6 +60,8 @@ package struct ServerClient: Sendable {
         process.arguments = args
         let output = Pipe()
         let pipe = Pipe()
+        // An early SSH authentication failure can close stdin during an installer upload.
+        _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = input == nil ? FileHandle.nullDevice : pipe.fileHandleForReading
