@@ -31,6 +31,8 @@ struct Dashboard: View {
   @State private var serverToRemove: Server?
   @State private var message: String?
   @State private var period = Period.month
+  @State private var windowVisible = false
+  @AppStorage("liveTraffic") private var liveTraffic = true
   @State private var trash: URL?
 
   var library: Library { store.library }
@@ -91,6 +93,7 @@ struct Dashboard: View {
                 in: RoundedRectangle(cornerRadius: 9)
               ).contentShape(Rectangle())
             }.buttonStyle(.plain).help(server.name + " · " + server.host)
+              .accessibilityAddTraits(selected == server.id ? .isSelected : [])
               .contextMenu { serverMenu(server) }
           }
         }
@@ -113,7 +116,8 @@ struct Dashboard: View {
   @ViewBuilder var detail: some View {
     if let server = library.servers.first(where: { $0.id == selected }) {
       ServerDetail(
-        server: server, profiles: library.profiles.filter { $0.serverID == server.id },
+        monitor: monitor, server: server,
+        profiles: library.profiles.filter { $0.serverID == server.id },
         reading: monitor.readings[server.id] ?? Reading(), health: monitor.health(server.id),
         period: $period,
         edit: { editor = $0 }, copy: { copy($0, $1) },
@@ -149,7 +153,14 @@ struct Dashboard: View {
       return true
     }
     .onChange(of: editor?.id) { monitor.editingLibrary = editor != nil }
-    .onDisappear { monitor.editingLibrary = false }
+    .background(LiveWindow(visible: $windowVisible))
+    .onChange(of: liveTraffic && windowVisible ? selected : nil, initial: true) { _, id in
+      monitor.setForeground(id)
+    }
+    .onDisappear {
+      monitor.setForeground(nil)
+      monitor.editingLibrary = false
+    }
     .sheet(item: $editor) { item in
       switch item {
       case .discover(let server):
@@ -166,6 +177,7 @@ struct Dashboard: View {
       case .manage(let server, let target):
         ManageSheet(server: server, target: target, library: library) { next in
           guard save(next) else { return false }
+          if let target { monitor.recordRevoked(server.id, profile: target) }
           monitor.refresh(server)
           return true
         }
@@ -190,7 +202,10 @@ struct Dashboard: View {
       Button(localized("Delete"), role: .destructive) { removeServer() }
       Button(localized("Cancel"), role: .cancel) {}
     } message: {
-      Text(localized("This removes saved access from this Mac. Server credentials remain valid."))
+      Text(
+        localized(
+          "This removes local access, history and the profile sync key. Server credentials remain valid."
+        ))
     }
     .alert(localized("Move source file to Trash?"), isPresented: present($trash)) {
       Button(localized("Move to Trash"), role: .destructive) {
@@ -245,11 +260,10 @@ struct Dashboard: View {
     if save(next) {
       AdminSession.shared.forget(server.id)
       if selected == server.id { selected = next.servers.first?.id }
-      for name in [
-        "known_hosts-" + server.id.uuidString.lowercased(),
-        "usage-" + server.id.uuidString + ".sqlite",
-      ] {
-        try? FileManager.default.removeItem(at: ServerStore.directory.appending(path: name))
+      Task {
+        do { try await monitor.removeFiles(for: server, remaining: library) } catch {
+          message = localized("Some local monitoring files could not be removed.")
+        }
       }
     }
   }
@@ -266,5 +280,64 @@ struct Dashboard: View {
       }
       editor = .links(try String(contentsOf: url, encoding: .utf8), url)
     } catch { message = localized("Choose a UTF-8 text file under 2 MB") }
+  }
+}
+
+// A sheet takes keyboard focus away from the dashboard. Track the host
+// window's visibility instead, so opening the chart keeps the same stream.
+struct LiveWindow: NSViewRepresentable {
+  @Binding var visible: Bool
+
+  final class Observer: NSView {
+    var changed: ((Bool) -> Void)?
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      let center = NotificationCenter.default
+      center.removeObserver(self)
+      if let window {
+        for name in [
+          NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
+          NSWindow.didDeminiaturizeNotification, NSWindow.didBecomeMainNotification,
+          NSWindow.willCloseNotification,
+        ] {
+          center.addObserver(self, selector: #selector(refresh), name: name, object: window)
+        }
+        for name in [
+          NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
+          NSApplication.didHideNotification, NSApplication.didUnhideNotification,
+        ] {
+          center.addObserver(self, selector: #selector(refresh), name: name, object: NSApp)
+        }
+      }
+      refresh()
+    }
+
+    @objc private func refresh() {
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        guard let window else {
+          changed?(false)
+          return
+        }
+        let visible =
+          window.occlusionState.contains(.visible)
+          || window.attachedSheet?.occlusionState.contains(.visible) == true
+        changed?(
+          NSApp.isActive && !NSApp.isHidden && window.isVisible && !window.isMiniaturized && visible
+        )
+      }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  }
+
+  func makeNSView(context: Context) -> Observer { Observer() }
+  func updateNSView(_ view: Observer, context: Context) {
+    view.changed = { visible = $0 }
+  }
+  static func dismantleNSView(_ view: Observer, coordinator: ()) {
+    NotificationCenter.default.removeObserver(view)
+    view.changed = nil
   }
 }

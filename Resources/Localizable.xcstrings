@@ -256,6 +256,23 @@
         }
       }
     },
+    "All profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All profiles"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все профили"
+          }
+        }
+      }
+    },
     "All time": {
       "extractionState": "manual",
       "localizations": {
@@ -715,6 +732,23 @@
         }
       }
     },
+    "Color and a dot indicate recent traffic. Only the device knows its VPN status.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color and a dot indicate recent traffic. Only the device knows its VPN status."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цвет и точка показывают недавний трафик. Проверить, включён ли VPN, можно на самом устройстве."
+          }
+        }
+      }
+    },
     "Compare with the Ed25519 fingerprint in the provider console.": {
       "extractionState": "manual",
       "localizations": {
@@ -851,19 +885,36 @@
         }
       }
     },
-    "Could not confirm the change. Check SSH and refresh profiles before retrying.": {
+    "Could not generate QR code": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not confirm the change. Check SSH and refresh profiles before retrying."
+            "value": "Could not generate QR code"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось подтвердить результат. Проверьте SSH и обновите список профилей перед повторной попыткой."
+            "value": "Не удалось создать QR-код"
+          }
+        }
+      }
+    },
+    "Could not read local history.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read local history."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать локальную историю."
           }
         }
       }
@@ -970,6 +1021,23 @@
         }
       }
     },
+    "Days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Days"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дни"
+          }
+        }
+      }
+    },
     "Delete": {
       "extractionState": "manual",
       "localizations": {
@@ -1072,23 +1140,6 @@
         }
       }
     },
-    "Device preview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Device preview"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Найденные профили"
-          }
-        }
-      }
-    },
     "Different credential. Keep current unless replaced.": {
       "extractionState": "manual",
       "localizations": {
@@ -1136,6 +1187,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Готово"
+          }
+        }
+      }
+    },
+    "Download": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка"
           }
         }
       }
@@ -1276,23 +1344,6 @@
         }
       }
     },
-    "First, verify the SSH host key.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "First, verify the SSH host key."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сначала проверьте ключ хоста SSH."
-          }
-        }
-      }
-    },
     "Forget all session logins": {
       "extractionState": "manual",
       "localizations": {
@@ -1340,6 +1391,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Найдено"
+          }
+        }
+      }
+    },
+    "Gap or failed check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gap or failed check"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропуск или сбой проверки"
+          }
+        }
+      }
+    },
+    "HY2 unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HY2 unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HY2 недоступен"
           }
         }
       }
@@ -1463,6 +1548,40 @@
         }
       }
     },
+    "Hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hours"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часы"
+          }
+        }
+      }
+    },
+    "If macOS asks for your login keychain password, choose Always Allow to remember access for Portwatch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If macOS asks for your login keychain password, choose Always Allow to remember access for Portwatch."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если macOS запросит пароль Связки ключей, выберите «Разрешать всегда» (Always Allow), чтобы запомнить доступ для Portwatch."
+          }
+        }
+      }
+    },
     "Import": {
       "extractionState": "manual",
       "localizations": {
@@ -1548,23 +1667,6 @@
         }
       }
     },
-    "Import server": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import server"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Импорт сервера"
-          }
-        }
-      }
-    },
     "Import server via SSH": {
       "extractionState": "manual",
       "localizations": {
@@ -1612,23 +1714,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "В ссылках и QR"
-          }
-        }
-      }
-    },
-    "In the last 5 minutes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In the last 5 minutes"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "За последние 5 минут"
           }
         }
       }
@@ -1786,6 +1871,23 @@
         }
       }
     },
+    "LIVE is off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE is off"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE выключен"
+          }
+        }
+      }
+    },
     "Last activity": {
       "extractionState": "manual",
       "localizations": {
@@ -1816,6 +1918,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Последняя проверка"
+          }
+        }
+      }
+    },
+    "Last sample": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last sample"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последний замер"
           }
         }
       }
@@ -1867,6 +1986,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ссылок"
+          }
+        }
+      }
+    },
+    "Live traffic every 5 seconds via SSH": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live traffic every 5 seconds via SSH"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трафик по SSH каждые 5 секунд"
+          }
+        }
+      }
+    },
+    "Live traffic in the active window": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live traffic in the active window"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновлять трафик каждые 5 с в активном окне"
           }
         }
       }
@@ -2109,6 +2262,23 @@
         }
       }
     },
+    "Next period": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next period"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующий период"
+          }
+        }
+      }
+    },
     "No changes required": {
       "extractionState": "manual",
       "localizations": {
@@ -2177,6 +2347,23 @@
         }
       }
     },
+    "No live data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No live data"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет свежих данных"
+          }
+        }
+      }
+    },
     "No matching devices": {
       "extractionState": "manual",
       "localizations": {
@@ -2190,6 +2377,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Устройства не найдены"
+          }
+        }
+      }
+    },
+    "No traffic in the latest LIVE interval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No traffic in the latest LIVE interval"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За последний интервал трафика не было"
           }
         }
       }
@@ -2296,19 +2500,19 @@
         }
       }
     },
-    "Open": {
+    "Only the daily total is available": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open"
+            "value": "Only the daily total is available"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открыть"
+            "value": "Сохранилась только сумма за день"
           }
         }
       }
@@ -2347,19 +2551,19 @@
         }
       }
     },
-    "Open profiles…": {
+    "Opening your library": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open profiles…"
+            "value": "Opening your library"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открыть профили…"
+            "value": "Открываем библиотеку"
           }
         }
       }
@@ -2415,19 +2619,19 @@
         }
       }
     },
-    "Passwords stay in memory until you quit. Key file paths are remembered on this Mac.": {
+    "Passwords stay in memory until you quit Portwatch.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passwords stay in memory until you quit. Key file paths are remembered on this Mac."
+            "value": "Passwords stay in memory until you quit Portwatch."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пароли хранятся в памяти до выхода из Portwatch. Пути к файлам ключей остаются на этом Mac."
+            "value": "Пароли хранятся в памяти до выхода из Portwatch."
           }
         }
       }
@@ -2513,6 +2717,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Предпросмотр установки"
+          }
+        }
+      }
+    },
+    "Previous period": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous period"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущий период"
           }
         }
       }
@@ -2636,6 +2857,40 @@
         }
       }
     },
+    "Protocols": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protocols"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Протоколы"
+          }
+        }
+      }
+    },
+    "QR code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-код"
+          }
+        }
+      }
+    },
     "Quit": {
       "extractionState": "manual",
       "localizations": {
@@ -2704,23 +2959,6 @@
         }
       }
     },
-    "Read profiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read profiles"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Прочитать профили"
-          }
-        }
-      }
-    },
     "Read-only inventory requires passwordless sudo. Admin key selection is temporary.": {
       "extractionState": "manual",
       "localizations": {
@@ -2772,36 +3010,36 @@
         }
       }
     },
-    "Remember SSH login": {
+    "Remember SSH key path": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember SSH login"
+            "value": "Remember SSH key path"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Запоминать вход по SSH"
+            "value": "Запоминать путь к ключу SSH"
           }
         }
       }
     },
-    "Rename": {
+    "Remember VPS password": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rename"
+            "value": "Remember VPS password"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Переименовать"
+            "value": "Запоминать пароль VPS"
           }
         }
       }
@@ -3010,6 +3248,23 @@
         }
       }
     },
+    "Select a day to see hours. Warnings mark collection gaps or failed checks on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a day to see hours. Warnings mark collection gaps or failed checks on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите на день, чтобы увидеть часы. Значок ⚠ отмечает пропуск данных или сбой проверки с Mac."
+          }
+        }
+      }
+    },
     "Select a private admin key or use ssh-agent. Requires root or sudo without a password. The monitoring key cannot import profiles.": {
       "extractionState": "manual",
       "localizations": {
@@ -3040,6 +3295,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выбрать все"
+          }
+        }
+      }
+    },
+    "Select an hour for details. Zero traffic alone does not mean the VPN was down.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an hour for details. Zero traffic alone does not mean the VPN was down."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите час для подробностей. При нулевом трафике VPN мог работать исправно."
           }
         }
       }
@@ -3214,23 +3486,6 @@
         }
       }
     },
-    "Servers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Servers"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Серверы"
-          }
-        }
-      }
-    },
     "Service and port status reported by the server": {
       "extractionState": "manual",
       "localizations": {
@@ -3401,6 +3656,23 @@
         }
       }
     },
+    "Some local monitoring files could not be removed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some local monitoring files could not be removed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часть локальных файлов мониторинга не удалось удалить."
+          }
+        }
+      }
+    },
     "Status": {
       "extractionState": "manual",
       "localizations": {
@@ -3537,19 +3809,19 @@
         }
       }
     },
-    "This removes saved access from this Mac. Server credentials remain valid.": {
+    "This removes local access, history and the profile sync key. Server credentials remain valid.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server access will remain valid. The profile may reappear after syncing."
+            "value": "This removes local access, history and the profile sync key. Server credentials remain valid."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Данные удалятся только с этого Mac. Доступ на сервере останется действующим. При синхронизации профиль может появиться снова."
+            "value": "С этого Mac будут удалены доступы, история и ключ синхронизации профилей. На VPS доступы останутся действительными."
           }
         }
       }
@@ -3588,19 +3860,53 @@
         }
       }
     },
-    "Traffic in the last 5 minutes": {
+    "Traffic by day and hour": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traffic in the last 5 minutes"
+            "value": "Traffic by day and hour"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Трафик за последние 5 минут"
+            "value": "Трафик по дням и часам"
+          }
+        }
+      }
+    },
+    "Traffic in the latest LIVE interval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic in the latest LIVE interval"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За последний интервал был трафик"
+          }
+        }
+      }
+    },
+    "Traffic over the last %lld s": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic over the last %lld s"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трафик за последние %lld с"
           }
         }
       }
@@ -3622,19 +3928,19 @@
         }
       }
     },
-    "Transports": {
+    "Traffic updates every minute": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transports"
+            "value": "Traffic updates every minute"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Транспорты"
+            "value": "Трафик обновляется раз в минуту"
           }
         }
       }
@@ -3724,6 +4030,40 @@
         }
       }
     },
+    "Upcoming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё нет данных"
+          }
+        }
+      }
+    },
+    "Update the VPS agent for live traffic.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the VPS agent for live traffic."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для обновлений каждые 5 секунд обновите агент на VPS."
+          }
+        }
+      }
+    },
     "Update the agent": {
       "extractionState": "manual",
       "localizations": {
@@ -3741,19 +4081,19 @@
         }
       }
     },
-    "Upload / download": {
+    "Upload": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload / download"
+            "value": "Upload"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отправлено / получено"
+            "value": "Отдача"
           }
         }
       }
@@ -3860,6 +4200,23 @@
         }
       }
     },
+    "Waiting for next sample": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for next sample"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждём следующий замер"
+          }
+        }
+      }
+    },
     "When off, Universal Clipboard can share links with nearby Apple devices.": {
       "extractionState": "manual",
       "localizations": {
@@ -3873,6 +4230,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выключите, чтобы вставлять ссылки на других устройствах Apple."
+          }
+        }
+      }
+    },
+    "XHTTP unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XHTTP unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XHTTP недоступен"
           }
         }
       }
@@ -3917,7 +4291,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "desktop"
+            "value": "Computer"
           }
         },
         "ru": {
@@ -3945,13 +4319,30 @@
         }
       }
     },
+    "macOS Keychain access is separate from VPS SSH login. Allow Keychain access and retry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS Keychain access is separate from VPS SSH login. Allow Keychain access and retry."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрос Связки ключей macOS не связан со входом на VPS по SSH. Разрешите доступ к Связке ключей и повторите попытку."
+          }
+        }
+      }
+    },
     "other": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "other"
+            "value": "Other"
           }
         },
         "ru": {
@@ -3968,7 +4359,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "phone"
+            "value": "Phone"
           }
         },
         "ru": {
@@ -4036,7 +4427,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "tablet"
+            "value": "Tablet"
           }
         },
         "ru": {
@@ -4053,7 +4444,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "tv"
+            "value": "TV"
           }
         },
         "ru": {

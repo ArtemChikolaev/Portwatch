@@ -1,6 +1,7 @@
 import Foundation
 
 package struct Status: Decodable, Sendable {
+  package var live: Bool?
   package var profileRevision: String?
   package var schema: Int
   package var version: String
@@ -78,6 +79,7 @@ package struct UsagePage: Decodable, Sendable {
     package var active: Int64
   }
   package var schema: Int
+  package var sampled: Int64?
   package var history: String
   package var next: Int64
   package var more: Bool

@@ -8,15 +8,24 @@ struct AdminAccess: View {
   @Binding var password: Bool
   @Binding var entry: String
   let reuse: Bool
+  let validKey: Bool
+  private enum PasswordField { case plain, secure }
   @State private var visible = false
-  @FocusState private var focused: Bool
+  @State private var storedKey: AdminSession.Login?
+  @FocusState private var focused: PasswordField?
   private var remembered: Bool {
-    guard reuse, let login = AdminSession.shared.login(for: server) else { return false }
+    guard reuse, let login = AdminSession.shared.login(for: server, password: password) else {
+      return false
+    }
     return login.user == user && login.password == password && login.key == (password ? "" : key)
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
+      Picker("SSH", selection: $password) {
+        Text(localized("VPS password")).tag(true)
+        Text(localized("SSH key")).tag(false)
+      }.pickerStyle(.segmented).labelsHidden()
       if remembered {
         HStack {
           Label(
@@ -30,10 +39,6 @@ struct AdminAccess: View {
       } else {
         Form {
           TextField(localized("Administrator"), text: $user)
-          Picker("SSH", selection: $password) {
-            Text(localized("VPS password")).tag(true)
-            Text(localized("SSH key")).tag(false)
-          }.pickerStyle(.segmented)
           if password {
             LabeledContent(localized("Password")) {
               HStack(spacing: 8) {
@@ -41,13 +46,15 @@ struct AdminAccess: View {
                   if visible {
                     TextField(localized("VPS password"), text: $entry)
                       .autocorrectionDisabled().textContentType(.password)
+                      .focused($focused, equals: .plain)
                   } else {
                     SecureField(localized("VPS password"), text: $entry)
+                      .focused($focused, equals: .secure)
                   }
-                }.labelsHidden().focused($focused)
+                }.labelsHidden()
                 Button {
                   visible.toggle()
-                  focused = true
+                  focused = visible ? .plain : .secure
                 } label: {
                   Image(systemName: visible ? "eye.slash" : "eye").frame(width: 20)
                 }.buttonStyle(.plain)
@@ -55,7 +62,7 @@ struct AdminAccess: View {
                 Button(localized("Paste")) {
                   if let value = NSPasteboard.general.string(forType: .string) {
                     entry = value.trimmingCharacters(in: .newlines)
-                    focused = true
+                    focused = visible ? .plain : .secure
                   }
                 }
               }
@@ -82,14 +89,22 @@ struct AdminAccess: View {
         HStack {
           Text(localized(hint)).font(.callout).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-          if !password, AdminSession.shared.preferredKey(for: server) != nil {
+          if !password, reuse, storedKey != nil {
             Spacer()
             Button(localized("Forget login")) { forget() }
           }
         }
       }
     }
+    .onAppear { storedKey = AdminSession.shared.preferredKey(for: server) }
     .onChange(of: password) {
+      let session = AdminSession.shared.login(for: server, password: password)
+      if reuse,
+        let saved = session ?? (password ? nil : AdminSession.shared.preferredKey(for: server))
+      {
+        user = saved.user
+        if !password { key = saved.key }
+      }
       entry = ""
       visible = false
     }
@@ -101,6 +116,11 @@ struct AdminAccess: View {
       entry = ""
       visible = false
     }
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+    ) { _ in
+      visible = false
+    }
     .task(id: visible) {
       guard visible else { return }
       try? await Task.sleep(for: .seconds(12))
@@ -109,7 +129,8 @@ struct AdminAccess: View {
   }
 
   private func forget() {
-    AdminSession.shared.forget(server.id)
+    AdminSession.shared.forget(server.id, password: password)
+    if !password { storedKey = nil }
     entry = ""
     user = "root"
     key = ""
@@ -123,9 +144,7 @@ struct AdminAccess: View {
         : "This password will be used once."
     }
     if key.isEmpty { return "Uses ssh-agent. No path required." }
-    if key == server.ssh.keyFile || key.hasSuffix(".pub")
-      || !FileManager.default.isReadableFile(atPath: key)
-    {
+    if !validKey {
       return "Choose a readable private admin key, separate from monitoring."
     }
     return reuse

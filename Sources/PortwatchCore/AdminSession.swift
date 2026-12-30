@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Observation
 
@@ -32,7 +33,7 @@ import Observation
   }
 
   private let defaults: UserDefaults
-  private var logins: [UUID: Login] = [:]
+  private var logins: [UUID: [Login]] = [:]
   private var passwords: [UUID: Data] = [:]
   private var process: Process?
   private var folder: URL?
@@ -40,40 +41,69 @@ import Observation
   private var generation = 0
 
   init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+  package static func migratePreferences(_ defaults: UserDefaults = .standard) {
+    if defaults.object(forKey: "reuseVPSPassword") == nil {
+      defaults.set(defaults.object(forKey: "reuseSSH") as? Bool ?? true, forKey: "reuseVPSPassword")
+    }
+  }
+
   package var active: Bool { !logins.isEmpty }
   private func preference(_ id: UUID) -> String { "adminKey." + id.uuidString }
-  package func login(for server: Server) -> Login? {
-    guard let login = logins[server.id], login.matches(server) else { return nil }
-    return login
+  package func login(for server: Server, password: Bool? = nil) -> Login? {
+    logins[server.id]?.last { $0.matches(server) && (password == nil || $0.password == password) }
   }
   package func preferredKey(for server: Server) -> Login? {
     guard let data = defaults.data(forKey: preference(server.id)),
       let login = try? JSONDecoder().decode(Login.self, from: data),
       !login.password, login.matches(server),
-      login.key.isEmpty || login.key != server.ssh.keyFile
+      login.key.isEmpty || !SSHEndpoint.sameKeyPath(login.key, server.ssh.keyFile)
     else { return nil }
     return login
   }
 
+  private static func scrub(_ data: inout Data?) {
+    guard var value = data else { return }
+    data = nil
+    scrub(&value)
+  }
+
+  private static func scrub(_ data: inout Data) {
+    let count = data.count
+    guard count > 0 else { return }
+    data.withUnsafeMutableBytes { raw in
+      if let base = raw.baseAddress { _ = memset_s(base, raw.count, 0, raw.count) }
+    }
+    data.removeAll(keepingCapacity: false)
+  }
+
+  private func clearPassword(for id: UUID) {
+    if var existing = passwords.removeValue(forKey: id) { Self.scrub(&existing) }
+  }
+
   func remember(_ login: Login, secret: Data?) {
-    logins[login.id] = login
-    passwords[login.id] = login.password ? secret : nil
     if login.password {
-      defaults.removeObject(forKey: preference(login.id))
+      guard let secret else { return }
+      clearPassword(for: login.id)
+      passwords[login.id] = secret
     } else {
       defaults.set(try? JSONEncoder().encode(login), forKey: preference(login.id))
     }
+    logins[login.id, default: []].removeAll { $0.password == login.password }
+    logins[login.id, default: []].append(login)
   }
 
-  package func forget(_ id: UUID) {
-    logins[id] = nil
-    passwords[id] = nil
-    defaults.removeObject(forKey: preference(id))
-    if connecting?.id == id { generation += 1 }
+  package func forget(_ id: UUID, password: Bool? = nil) {
+    logins[id]?.removeAll { password == nil || $0.password == password }
+    if logins[id]?.isEmpty == true { logins[id] = nil }
+    if password != false { clearPassword(for: id) }
+    if password != true { defaults.removeObject(forKey: preference(id)) }
+    if connecting?.id == id && (password == nil || connecting?.password == password) {
+      generation += 1
+    }
   }
 
   package func validate(_ servers: [Server]) {
-    for login in Array(logins.values) where !servers.contains(where: login.matches) {
+    for login in logins.values.joined() where !servers.contains(where: login.matches) {
       forget(login.id)
     }
   }
@@ -81,11 +111,34 @@ import Observation
   package func close() {
     generation += 1
     logins.removeAll()
-    passwords.removeAll()
+    for id in Array(passwords.keys) { clearPassword(for: id) }
+  }
+
+  package func forgetAll(password: Bool? = nil) {
+    if let password {
+      for id in Set(logins.keys).union([connecting?.id].compactMap { $0 }) {
+        forget(id, password: password)
+      }
+      if password { return }
+    } else {
+      close()
+    }
+    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("adminKey.") {
+      defaults.removeObject(forKey: key)
+    }
   }
 
   private func disconnect() {
-    if let process, process.isRunning { process.terminate() }
+    if let process {
+      if process.isRunning {
+        process.terminate()
+        let pid = process.processIdentifier
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.5) {
+          if process.isRunning && pid > 1 { _ = Darwin.kill(pid, SIGKILL) }
+        }
+      }
+      DispatchQueue.global(qos: .utility).async { process.waitUntilExit() }
+    }
     process = nil
     connecting = nil
     if let folder { try? FileManager.default.removeItem(at: folder) }
@@ -106,8 +159,14 @@ import Observation
     guard connecting == nil, let login = Login(server, password: helper != nil) else {
       throw SSHFailure.configuration
     }
-    let previous = reuse && logins[server.id] == login ? passwords[server.id] : nil
-    let secret = supplied ?? previous
+    // A settings change may have happened during the host-key scan.
+    let setting = login.password ? "reuseVPSPassword" : "reuseSSH"
+    let mayRemember = reuse && defaults.object(forKey: setting) as? Bool != false
+    let previous =
+      login.password && mayRemember && logins[server.id]?.contains(login) == true
+      ? passwords[server.id] : nil
+    var secret = supplied ?? previous
+    defer { Self.scrub(&secret) }
     if login.password {
       guard let secret, !secret.isEmpty, secret.count <= 1024,
         !secret.contains(0), !secret.contains(10), !secret.contains(13)
@@ -136,7 +195,7 @@ import Observation
     master.standardError = FileHandle.nullDevice
     defer { try? input.fileHandleForWriting.close() }
     do {
-      let handoff = try helper.map { _ in try AskPass(directory: dir) }
+      let handoff = try helper.map { try AskPass(directory: dir, helper: $0) }
       if let helper, let handoff {
         master.environment = [
           "SSH_ASKPASS": helper.path, "SSH_ASKPASS_REQUIRE": "force", "DISPLAY": ":0",
@@ -156,10 +215,11 @@ import Observation
       guard generation == start, master.isRunning, FileManager.default.fileExists(atPath: socket)
       else { throw SSHFailure.authentication }
     } catch {
-      if logins[login.id] == login { forget(login.id) }
+      if logins[login.id]?.contains(login) == true { forget(login.id, password: login.password) }
       throw SSHFailure.authentication
     }
-    if reuse { remember(login, secret: secret) }
+    if mayRemember { remember(login, secret: secret) }
+    secret = nil
     return try await operation(socket)
   }
 }

@@ -86,7 +86,9 @@ struct Signals: View {
           ? "questionmark.circle" : ok ? "checkmark.circle.fill" : "xmark.circle.fill"
       )
       .foregroundStyle(unknown ? Color.secondary : ok ? Color.mint : Color.red)
-    }.help(localized("Service and port status reported by the server"))
+      .accessibilityHidden(true)
+    }.accessibilityElement(children: .combine)
+      .help(localized("Service and port status reported by the server"))
   }
 }
 
@@ -144,7 +146,8 @@ struct PopoverView: View {
           } label: {
             Image(systemName: "arrow.clockwise")
           }
-          .disabled(!server.ssh.monitors || reading.syncing).help(localized("Check now"))
+          .disabled(!server.ssh.monitors || reading.syncing)
+          .help(localized("Check now")).accessibilityLabel(localized("Check now"))
           settingsButton
         }.font(.title3).buttonStyle(.plain)
         if servers.count > 1 {

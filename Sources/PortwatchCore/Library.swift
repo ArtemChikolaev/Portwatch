@@ -41,6 +41,21 @@ package struct SSHEndpoint: Codable, Equatable, Sendable {
     return "SHA256:"
       + Data(SHA256.hash(data: bytes)).base64EncodedString().replacingOccurrences(of: "=", with: "")
   }
+  package static func isValidUser(_ user: String) -> Bool {
+    user.range(of: "^[a-zA-Z_][a-zA-Z0-9_-]{0,62}$", options: .regularExpression) != nil
+  }
+  package static func validAdminKey(_ path: String, monitoring: String) async -> Bool {
+    path.isEmpty
+      || (path.hasPrefix("/") && !path.hasSuffix(".pub")
+        && !sameKeyPath(path, monitoring) && FileManager.default.isReadableFile(atPath: path))
+  }
+  package static func sameKeyPath(_ first: String, _ second: String) -> Bool {
+    guard !first.isEmpty, !second.isEmpty else { return false }
+    if first == second { return true }
+    let lhs = URL(fileURLWithPath: first).standardizedFileURL.resolvingSymlinksInPath().path
+    let rhs = URL(fileURLWithPath: second).standardizedFileURL.resolvingSymlinksInPath().path
+    return lhs == rhs
+  }
   package init() {}
 }
 
@@ -61,10 +76,29 @@ package struct Server: Identifiable, Codable, Equatable, Sendable {
     let prefix = code.count == 2 && code.allSatisfy({ $0.isASCII && $0.isLetter }) ? code + "-" : ""
     var label = name.components(separatedBy: .controlCharacters).joined(separator: " ")
       .trimmingCharacters(in: .whitespacesAndNewlines)
-    if !prefix.isEmpty && label.uppercased().hasPrefix(prefix) { label.removeFirst(prefix.count) }
+    if !prefix.isEmpty, label.count >= prefix.count {
+      let head = label.prefix(prefix.count)
+      if head.allSatisfy(\.isASCII), head.uppercased() == prefix {
+        label = String(label.dropFirst(prefix.count)).trimmingCharacters(
+          in: .whitespacesAndNewlines)
+      }
+    }
     if label.isEmpty { label = "Device" }
-    // Leave room for the longest suffix so all transports reimport as one profile.
-    let base = prefix + label.prefix(100 - prefix.count - "-stream-one".count)
+    // Leave room for the longest suffix and cap UTF-8 bytes so multi-byte emoji
+    // never exceed the 2048-byte URL limit or QR code capacity.
+    let maxCharacters = 100 - prefix.count - "-stream-one".count
+    let maxUTF8 = 180
+    var trimmed = ""
+    var utf8Count = 0
+    for character in label.prefix(maxCharacters) {
+      let size = character.utf8.count
+      if utf8Count + size > maxUTF8 { break }
+      trimmed.append(character)
+      utf8Count += size
+    }
+    trimmed = trimmed.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.isEmpty { trimmed = "Device" }
+    let base = prefix + trimmed
     switch variant {
     case "udp": return base + "-UDP"
     case "packet-up": return base + "-TCP"
@@ -106,6 +140,18 @@ package enum Credential: Equatable, Codable, Sendable {
     case .vlessXHTTP(let uuid, _): uuid.uuidString.lowercased()
     case .hysteria2(let auth): auth
     }
+  }
+  package var canonical: String {
+    if transport == .hysteria2, let colon = identity.firstIndex(of: ":") {
+      return identity[..<colon].lowercased() + identity[colon...]
+    }
+    return identity
+  }
+  package var counter: String {
+    let source =
+      transport == .vless ? "vless:" + identity : "hy2:" + String(canonical.prefix { $0 != ":" })
+    return SHA256.hash(data: Data(source.utf8)).prefix(16).map { String(format: "%02x", $0) }
+      .joined()
   }
   package var variants: [String] {
     switch self {

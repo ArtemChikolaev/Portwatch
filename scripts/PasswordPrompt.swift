@@ -3,8 +3,10 @@ import Foundation
 
 // SSH_ASKPASS for the password method only. A single password is supplied
 // by the app to the child of the exact OpenSSH process it launched.
+let environment = ProcessInfo.processInfo.environment
 guard CommandLine.arguments.count == 2, isatty(STDOUT_FILENO) == 0,
-  let path = ProcessInfo.processInfo.environment["PORTWATCH_ASK_SOCKET"]
+  environment["SSH_ASKPASS_PROMPT"] == nil,
+  let path = environment["PORTWATCH_ASK_SOCKET"]
 else { exit(1) }
 var address = sockaddr_un()
 address.sun_family = sa_family_t(AF_UNIX)
@@ -21,5 +23,7 @@ let connected = withUnsafePointer(to: &address) {
 }
 guard connected == 0 else { exit(1) }
 let input = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-guard let data = try input.readToEnd(), !data.isEmpty, data.count <= 1024 else { exit(1) }
-try FileHandle.standardOutput.write(contentsOf: data + Data([10]))
+do {
+  guard let data = try input.readToEnd(), !data.isEmpty, data.count <= 1024 else { exit(1) }
+  try FileHandle.standardOutput.write(contentsOf: data + Data([10]))
+} catch { exit(1) }

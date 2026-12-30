@@ -51,51 +51,35 @@ extension Traffic {
   var volume: Int64 { up > Int64.max - down ? Int64.max : up + down }
 }
 
-enum TransportActivity {
-  case recent, used, idle
-
-  static func classify(_ traffic: Traffic?, last: Int64?, now: Date, current: Bool) -> Self {
-    if current, let last, last > 0, (-5...300).contains(now.timeIntervalSince1970 - Double(last)) {
-      return .recent
-    }
-    return (traffic?.volume ?? 0) > 0 ? .used : .idle
-  }
-}
-
 struct ProfileSummary {
   let records: [UUID: Traffic]
   let traffic: Traffic?
   let peak: Int64
   let active: Int?
-  let measuredAt: Date
-  let current: Bool
+  let activity: LiveActivity?
 
   init(_ profiles: [Profile], reading: Reading, period: Period, now: Date) {
-    measuredAt = now
-    current =
-      !reading.missing && !reading.state.unreachable
-      && (reading.state.checked.map { now.timeIntervalSince($0) < 120 } ?? true)
+    let interval = reading.liveActivity(at: now)
+    activity = interval
     var values: [UUID: Traffic] = [:]
     var total = Traffic()
     var recent = 0
-    var seen = 0
+    var measured = false
     for profile in profiles {
       if let value = reading.usage(profile, period) {
         values[profile.id] = value
         total.merge(value)
       }
-      if let all = reading.usage(profile, .all) {
-        seen += 1
-        if TransportActivity.classify(all, last: all.active, now: now, current: current) == .recent
-        {
-          recent += 1
-        }
+      if let interval {
+        let states = profile.credentials.compactMap { interval.hasTraffic(profile, $0.transport) }
+        if !states.isEmpty { measured = true }
+        if states.contains(true) { recent += 1 }
       }
     }
     records = values
     if values.count < profiles.count { total.gap = true }
     traffic = values.isEmpty ? nil : total
     peak = values.values.map(\.volume).max() ?? 0
-    active = seen == 0 || !current ? nil : recent
+    active = measured ? recent : nil
   }
 }

@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -29,6 +30,20 @@ class Fixture:
     async def handle(self, process):
         # Check the SSH command and wire format. Never execute submitted code.
         data = await process.stdin.read()
+        if process.command == "watch --since 0":
+            at = int(time.time())
+            for index in (1, 2):
+                packet = {"schema": 1, "history": "lab", "next": index, "more": False,
+                          "sampled": at - (2 - index) * 5, "items": [
+                              {"id": "test", "start": at // 60 * 60, "span": 60,
+                               "up": index, "down": 3 * index, "gap": False, "active": at}]}
+                line = json.dumps(packet) + "\n"
+                process.stdout.write(line[:20])
+                await asyncio.sleep(0.05)
+                process.stdout.write(line[20:])
+            # Keep the channel open so a buffered or uncancellable reader fails the test.
+            await process.wait_closed()
+            return
         if process.command == "/bin/cat":
             return process.exit(0)
         read = Path("agent/discover.py").read_text()

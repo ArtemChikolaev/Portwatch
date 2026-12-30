@@ -12,6 +12,7 @@ struct ConnectSheet: View {
   @State private var inventory: Inventory?
   @State private var preview: Inventory?
   @State private var running = false
+  @State private var readTask: Task<Void, Never>?
   @State private var warning: String?
   @State private var confirm = false
   @State private var installed = false
@@ -90,6 +91,7 @@ struct ConnectSheet: View {
               "Read-only inventory requires passwordless sudo. Admin key selection is temporary.")
           ).font(.callout).foregroundStyle(.secondary)
           Button(localized("Read inventory")) { perform(.inventory) }
+            .disabled(!SSHEndpoint.isValidUser(user) || user == "portwatch-read")
         }
       }
       if let warning { Text(warning).foregroundStyle(.red) }
@@ -111,6 +113,7 @@ struct ConnectSheet: View {
         }
       }
     }.padding(22).frame(width: 610).disabled(running).interactiveDismissDisabled(running)
+      .onDisappear { readTask?.cancel() }
       .alert(localized("Restart VPN services?"), isPresented: $confirm) {
         Button(localized("Install agent"), role: .destructive) { perform(.install) }
         Button(localized("Cancel"), role: .cancel) {}
@@ -126,8 +129,11 @@ struct ConnectSheet: View {
   private func scan() {
     running = true
     warning = nil
-    Task {
-      defer { running = false }
+    readTask = Task {
+      defer {
+        running = false
+        readTask = nil
+      }
       do {
         let value = try await ServerClient(server, directory: ServerStore.directory).scan()
         if let pinned = server.ssh.hostKey, pinned != value {
@@ -145,12 +151,16 @@ struct ConnectSheet: View {
     var admin = server
     admin.ssh.user = user
     admin.ssh.keyFile = key
-    Task {
-      defer { running = false }
+    let task = Task {
+      defer {
+        running = false
+        readTask = nil
+      }
       do {
         if operation == .preview {
           let path = server.ssh.keyFile
-          guard path != key, FileManager.default.fileExists(atPath: path) else {
+          guard !SSHEndpoint.sameKeyPath(path, key), FileManager.default.fileExists(atPath: path)
+          else {
             throw SSHFailure.configuration
           }
           let data = try Data(contentsOf: URL(fileURLWithPath: path + ".pub"))
@@ -173,5 +183,6 @@ struct ConnectSheet: View {
         warning = localized("Setup failed. Check SSH, sudo, key files and service layout.")
       }
     }
+    if operation != .install { readTask = task }
   }
 }

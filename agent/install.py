@@ -362,7 +362,7 @@ def main():
     require(
         mode in ("--inventory", "--dry-run", "--install", "--rollback"), "unknown mode"
     )
-    lock = os.open("/run", os.O_RDONLY)
+    lock = os.open("/run/portwatch.lock", os.O_CREAT | os.O_RDWR, 0o600)
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if mode == "--rollback":
         restore(ROOT / (ROOT / "latest").read_text())

@@ -42,8 +42,15 @@ func listening(protocol string) bool {
 
 func status(db *sql.DB) map[string]any {
 	result := map[string]any{"schema": 1, "version": version, "xray": property("xray.service", "ActiveState"), "tcp": listening("tcp"), "udp": listening("udp")}
+	if file, err := os.Stat(livePath); err == nil && file.Mode()&os.ModeSocket != 0 {
+		result["live"] = true
+	}
 	unit, _ := os.ReadFile("/etc/portwatch/unit")
-	result["hysteria"] = property(strings.TrimSpace(string(unit)), "ActiveState")
+	if name := strings.TrimSpace(string(unit)); name != "" {
+		result["hysteria"] = property(name, "ActiveState")
+	} else {
+		result["hysteria"] = ""
+	}
 	// Observe leaf expiry only; the Mac independently verifies the public chain and hostname.
 	connection, err := tls.DialWithDialer(&net.Dialer{Timeout: 3 * time.Second}, "tcp", "127.0.0.1:443", &tls.Config{InsecureSkipVerify: true})
 	if err == nil {
@@ -106,15 +113,29 @@ func run(args []string) (any, error) {
 			return nil, err
 		}
 		defer db.Close()
-		ticker := time.NewTicker(collectionInterval)
-		defer ticker.Stop()
-		for {
+		sample := func() bool {
+			ok := true
 			current := withMapping(cfg, syncRoot)
 			for _, kind := range []string{"xray", "hysteria"} {
 				if collect(db, current, kind) != nil {
+					ok = false
 					fmt.Fprintln(os.Stderr, kind, "collection failed")
 				}
 			}
+			return ok
+		}
+		feed, err := startFeed(livePath)
+		if err == nil {
+			defer feed.listener.Close()
+			feed.loop(sample)
+			return nil, errors.New("live listener stopped")
+		}
+		// Keep collecting even if the optional socket cannot be created.
+		fmt.Fprintln(os.Stderr, "live feed unavailable")
+		ticker := time.NewTicker(collectionInterval)
+		defer ticker.Stop()
+		for {
+			sample()
 			<-ticker.C
 		}
 	}
@@ -133,9 +154,12 @@ func run(args []string) (any, error) {
 	if len(args) == 1 && args[0] == "status" {
 		return status(db), nil
 	}
-	if len(args) == 3 && args[0] == "usage" && args[1] == "--since" {
+	if len(args) == 3 && (args[0] == "usage" || args[0] == "watch") && args[1] == "--since" {
 		cursor, err := strconv.ParseInt(args[2], 10, 64)
 		if err == nil && cursor >= 0 {
+			if args[0] == "watch" {
+				return nil, watch(db, livePath, cursor, os.Stdout)
+			}
 			return usage(db, cursor)
 		}
 	}

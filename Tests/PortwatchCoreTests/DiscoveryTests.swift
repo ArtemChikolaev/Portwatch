@@ -108,6 +108,21 @@ private func importAll(_ plan: DiscoveryPlan) throws -> Library {
   let client = ServerClient(admin, directory: dir)
   let resources = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appending(
     path: "agent")
+  let streamHistory = try History(at: dir.appending(path: "stream.sqlite"))
+  let stream = Task {
+    try await client.watch(since: 0) { page in
+      try await streamHistory.apply(page, requested: page.next - 1)
+    }
+  }
+  let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+  while try await streamHistory.cursor() < 2, ContinuousClock.now < deadline {
+    try await Task.sleep(for: .milliseconds(50))
+  }
+  let cancelled = ContinuousClock.now
+  stream.cancel()
+  _ = await stream.result
+  #expect(cancelled.duration(to: .now) < .seconds(2))
+  #expect(try await streamHistory.totals(at: Date())[.all]?["test"]?.down == 6)
   let data = try await client.discover(resources: resources)
   let server = Server(name: "Lab", host: admin.host)
   let imported = try importAll(DiscoveryPlan(data, server: server, library: Library()))
@@ -347,4 +362,91 @@ private func importAll(_ plan: DiscoveryPlan) throws -> Library {
   monitor.ssh.port -= 1
   restarted.forget(server.id)
   #expect(restarted.preferredKey(for: monitor) == nil)
+  restarted.remember(key, secret: nil)
+  #expect(restarted.preferredKey(for: monitor) == key)
+  restarted.forgetAll()
+  #expect(!restarted.active)
+  #expect(restarted.preferredKey(for: monitor) == nil)
+}
+
+@Test func sshUserAndKeyPathValidation() throws {
+  #expect(SSHEndpoint.isValidUser("root"))
+  #expect(SSHEndpoint.isValidUser("portwatch-read"))
+  #expect(SSHEndpoint.isValidUser("_admin_01"))
+  for invalid in ["", "123root", "bad user", "-flag", "user;id", String(repeating: "a", count: 64)]
+  {
+    #expect(!SSHEndpoint.isValidUser(invalid))
+  }
+  let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let original = dir.appending(path: "monitor_key")
+  let link = dir.appending(path: "alias_key")
+  try Data("fixture".utf8).write(to: original)
+  try FileManager.default.createSymbolicLink(at: link, withDestinationURL: original)
+  #expect(SSHEndpoint.sameKeyPath(original.path, link.path))
+  #expect(SSHEndpoint.sameKeyPath(original.path, dir.path + "/./monitor_key"))
+  #expect(!SSHEndpoint.sameKeyPath(original.path, ""))
+}
+
+@Test func askPassRejectsUnrelatedPeerProcess() throws {
+  let dir = URL.temporaryDirectory.appending(path: "pw-" + UUID().uuidString.prefix(8))
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let fakeHelper = dir.appending(path: "PasswordPrompt")
+  try Data().write(to: fakeHelper)
+  let ask = try AskPass(directory: dir, helper: fakeHelper)
+  let client = socket(AF_UNIX, SOCK_STREAM, 0)
+  #expect(client >= 0)
+  defer { Darwin.close(client) }
+  var address = sockaddr_un()
+  address.sun_family = sa_family_t(AF_UNIX)
+  address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+  let bytes = Array(ask.path.utf8) + [0]
+  withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
+  let connected = withUnsafePointer(to: &address) {
+    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+      connect(client, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+    }
+  }
+  #expect(connected == 0)
+  let dummy = Process()
+  try ask.respond(to: dummy, password: Data("fixture-secret".utf8))
+  #expect(!ask.sent)
+  var buffer = [UInt8](repeating: 0, count: 32)
+  #expect(Darwin.read(client, &buffer, buffer.count) == 0)
+}
+
+@MainActor @Test func independentSSHPreferencesAndMemoryOnlyPasswords() throws {
+  let suite = "test." + UUID().uuidString
+  let defaults = try #require(UserDefaults(suiteName: suite))
+  defer { defaults.removePersistentDomain(forName: suite) }
+  defaults.set(false, forKey: "reuseSSH")
+  AdminSession.migratePreferences(defaults)
+  #expect(!defaults.bool(forKey: "reuseVPSPassword"))
+  defaults.set(true, forKey: "reuseSSH")
+  AdminSession.migratePreferences(defaults)
+  #expect(!defaults.bool(forKey: "reuseVPSPassword"))
+  let session = AdminSession(defaults: defaults)
+  var server = Server(name: "Fixture", host: "example.org")
+  server.ssh.hostKey = "fixture"
+  var admin = server
+  admin.ssh.user = "root"
+  admin.ssh.keyFile = "/fixture/admin"
+  let key = try #require(AdminSession.Login(admin, password: false))
+  let login = try #require(AdminSession.Login(admin, password: true))
+  session.remember(key, secret: nil)
+  let persisted = defaults.data(forKey: "adminKey." + server.id.uuidString)
+  session.remember(login, secret: Data("fixture-only".utf8))
+  #expect(defaults.data(forKey: "adminKey." + server.id.uuidString) == persisted)
+  #expect(session.login(for: server) == login)
+  #expect(session.login(for: server, password: false) == key)
+  session.forgetAll(password: false)
+  #expect(session.preferredKey(for: server) == nil)
+  #expect(session.login(for: server) == login)
+  session.remember(key, secret: nil)
+  session.forgetAll(password: true)
+  #expect(session.login(for: server, password: true) == nil)
+  #expect(session.login(for: server) == key)
+  #expect(AdminSession(defaults: defaults).preferredKey(for: server) == key)
 }

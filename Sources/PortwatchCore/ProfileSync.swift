@@ -6,6 +6,9 @@ package enum ProfileSync {
     directory.appending(path: "Sync", directoryHint: .isDirectory)
       .appending(path: id.uuidString.lowercased() + ".key")
   }
+  package static func hasKey(_ id: UUID, directory: URL) async -> Bool {
+    FileManager.default.fileExists(atPath: keyFile(id, directory: directory).path)
+  }
   package static func decode(_ sealed: Data, revision: String, key: Data) throws -> DiscoveredServer
   {
     guard sealed.count >= 60, sealed.count <= 4 << 20,

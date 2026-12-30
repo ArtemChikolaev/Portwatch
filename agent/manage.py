@@ -70,6 +70,9 @@ def prepare(request, xray, hy):
                 return None
             raise Conflict
         clients.append({"id": identity, "email": label, "level": 0})
+        if "stats" in xray or "policy" in xray:
+            levels = xray.setdefault("policy", {}).setdefault("levels", {})
+            levels.setdefault("0", {}).update(statsUserUplink=True, statsUserDownlink=True)
         users[label] = secret
     elif request["operation"] == "revoke":
         targets = request["targets"]
@@ -129,34 +132,61 @@ def backup(folder, changes):
         check(target.read_bytes() == original)
         manifest.append(dict(path=str(path), uid=info.st_uid, gid=info.st_gid,
                              mode=stat.S_IMODE(info.st_mode), sha256=hashlib.sha256(original).hexdigest()))
-    (folder / "manifest.json").write_text(json.dumps(manifest))
+    with (folder / "manifest.json").open("xb") as file:
+        file.write(json.dumps(manifest).encode())
+        file.flush()
+        os.fsync(file.fileno())
 
 
-def restart_and_verify(changes, services):
+def test_xray_config(path, content, info, binary):
+    user = system("show", "xray.service", "-p", "User", "--value").decode() or "root"
+    check(re.fullmatch("[a-zA-Z0-9_-]+", user))
+    candidate_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".json", delete=False) as candidate:
+            candidate_path = Path(candidate.name)
+            candidate.write(content)
+            candidate.flush()
+            os.fchown(candidate.fileno(), info.st_uid, info.st_gid)
+            os.fchmod(candidate.fileno(), stat.S_IMODE(info.st_mode))
+        run("/usr/sbin/runuser", "-u", user, "--", str(binary),
+            "run", "-test", "-config", str(candidate_path))
+    finally:
+        if candidate_path is not None:
+            candidate_path.unlink(missing_ok=True)
+
+
+def restart_and_verify(changes, services, refresh_sync=True):
     for unit, *_ in changes:
         system("restart", unit)
-    time.sleep(2)
-    for unit in services:
-        system("is-active", "--quiet", unit)
-    for proto in ("t", "u"):
-        check(run("/usr/bin/ss", "-Hln" + proto, "sport = :443"))
-    system("start", "portwatch-sync.service")
+    for attempt in range(16):
+        time.sleep(0.5)
+        try:
+            for unit in services:
+                system("is-active", "--quiet", unit)
+            for proto in ("t", "u"):
+                check(run("/usr/bin/ss", "-Hln" + proto, "sport = :443"))
+            break
+        except Exception:
+            if attempt == 15:
+                raise
+    if refresh_sync:
+        system("start", "portwatch-sync.service")
 
 
 def apply_changes(changes, services, binary):
     for unit, path, original, _, info in changes:
         check(path.read_bytes() == original and path.stat().st_ino == info.st_ino)
     written = []
+    restarted = False
     try:
+        for unit, path, _, updated, info in changes:
+            if unit == "xray.service":
+                test_xray_config(path, updated, info, binary)
         for unit, path, original, updated, info in changes:
             atomic(path, updated, info)
             written.append((unit, path, original, updated, info))
-        if any(c[0] == "xray.service" for c in changes):
-            user = system("show", "xray.service", "-p", "User", "--value").decode() or "root"
-            check(re.fullmatch("[a-zA-Z0-9_-]+", user))
-            xfile = next(c[1] for c in changes if c[0] == "xray.service")
-            run("/usr/sbin/runuser", "-u", user, "--", str(binary),
-                "run", "-test", "-config", str(xfile))
+        restarted = True
         restart_and_verify(changes, services)
         return "applied"
     except Exception:
@@ -164,8 +194,12 @@ def apply_changes(changes, services, binary):
             for _, path, original, updated, info in written:
                 check(path.read_bytes() == updated)
                 atomic(path, original, info)
-            if written:
-                restart_and_verify(written, services)
+            if written and restarted:
+                restart_and_verify(written, services, refresh_sync=False)
+                try:
+                    system("start", "portwatch-sync.service")
+                except Exception:
+                    pass
             return "restored"
         except Exception:
             return "recovery"
@@ -174,7 +208,7 @@ def apply_changes(changes, services, binary):
 def manage(request):
     check(os.geteuid() == 0)
     os.umask(0o077)
-    lock = os.open("/run", os.O_RDONLY)
+    lock = os.open("/run/portwatch.lock", os.O_CREAT | os.O_RDWR, 0o600)
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     system("is-active", "--quiet", "portwatch-sync.timer")
     xunit, binary, xpath, xraw = service_source(["xray.service"], "xray")
@@ -188,7 +222,8 @@ def manage(request):
     next_x, next_h = pair
     changes = []
     if x != next_x:
-        changes.append((xunit, xpath, xraw, (json.dumps(next_x, indent=2) + "\n").encode(), xpath.stat()))
+        encoded_x = (json.dumps(next_x, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode()
+        changes.append((xunit, xpath, xraw, encoded_x, xpath.stat()))
     if h != next_h:
         encoded = encode_hysteria(hpath, next_h)
         changes.append((hunit, hpath, hraw, encoded, hpath.stat()))

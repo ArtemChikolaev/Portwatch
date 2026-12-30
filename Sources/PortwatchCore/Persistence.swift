@@ -8,7 +8,7 @@ package protocol SecretStore {
   func remove(_ reference: UUID) throws
 }
 
-package struct Keychain: SecretStore {
+package struct Keychain: SecretStore, Sendable {
   package init() {}
   private func query(_ id: UUID) -> [String: Any] {
     [
@@ -79,16 +79,48 @@ private struct Secrets: Codable {
   private let file: URL
   private let secrets: any SecretStore
   private var references: [UUID] = []
-  package init(directory: URL = ServerStore.directory, secrets: any SecretStore = Keychain()) throws
-  {
+  private struct Loaded: Sendable {
+    var library = Library()
+    var references: [UUID] = []
+    var migrate = false
+  }
+
+  private init(directory: URL, secrets: any SecretStore, loaded: Loaded) throws {
     file = directory.appending(path: "servers.json")
     self.secrets = secrets
+    references = loaded.references
+    library = loaded.library
+    if loaded.migrate { try save(library) }
+  }
+
+  package convenience init(
+    directory: URL = ServerStore.directory, secrets: any SecretStore = Keychain()
+  ) throws {
+    try self.init(
+      directory: directory, secrets: secrets,
+      loaded: Self.read(directory: directory, secrets: secrets))
+  }
+
+  // Read and decode the entire snapshot off the UI thread, then publish it
+  // once. Keep the existing serialized commit path for edits and migrations.
+  package static func open(
+    directory: URL = ServerStore.directory, secrets: some SecretStore & Sendable = Keychain()
+  ) async throws -> ServerStore {
+    let loaded = try await Task.detached(priority: .userInitiated) {
+      try read(directory: directory, secrets: secrets)
+    }.value
+    return try ServerStore(directory: directory, secrets: secrets, loaded: loaded)
+  }
+
+  private nonisolated static func read(directory: URL, secrets: any SecretStore) throws -> Loaded {
+    let file = directory.appending(path: "servers.json")
+    var library = Library()
     try FileManager.default.createDirectory(
       at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    guard FileManager.default.fileExists(atPath: file.path) else { return }
+    guard FileManager.default.fileExists(atPath: file.path) else { return Loaded() }
     let metadata = try JSONDecoder().decode(Metadata.self, from: Data(contentsOf: file))
     guard (1...2).contains(metadata.schema) else { throw CocoaError(.fileReadUnsupportedScheme) }
-    references = metadata.references
+    let references = metadata.references
     library.servers = metadata.servers
     if !references.isEmpty {
       var data = Data()
@@ -121,7 +153,7 @@ private struct Secrets: Codable {
     } else if !metadata.profiles.isEmpty {
       throw CocoaError(.fileReadCorruptFile)
     }
-    if metadata.schema == 1 { try save(library) }
+    return Loaded(library: library, references: references, migrate: metadata.schema == 1)
   }
 
   // Retain the old Keychain references only for the pre-sync backup. Copying
@@ -149,6 +181,9 @@ private struct Secrets: Codable {
 
   private func commit(_ next: Library, retainPrevious: Bool) throws {
     var next = next
+    cleanupFailed = false
+    let serverIDs = Set(next.servers.map(\.id))
+    next.templates = next.templates.filter { serverIDs.contains($0.key) }
     for server in next.servers {
       let variants = Set(next.profiles.filter { $0.serverID == server.id }.flatMap(\.variants))
       next.templates[server.id] = next.templates[server.id]?.filter { variants.contains($0.key) }
@@ -194,6 +229,7 @@ private struct Secrets: Codable {
         }
       }
       try JSONEncoder().encode(metadata).write(to: file, options: .atomic)
+      try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     } catch {
       cleanup(metadata.references)
       throw error

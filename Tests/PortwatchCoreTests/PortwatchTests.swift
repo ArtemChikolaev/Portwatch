@@ -178,6 +178,90 @@ func keychainAcrossLaunches() throws {
   #expect(Server(name: "Fixture", host: "example.org").linkCountry.isEmpty)
 }
 
+@Test func longEmojiNameRoundTripsUnderURLLimit() throws {
+  var server = Server(name: "Amsterdam", host: "example.org")
+  let emoji = String(repeating: "👨‍👩‍👧‍👦", count: 86)
+  let preview = ImportPreview(udp, into: Library())
+  var library = preview.library
+  library.servers[0].name = server.name
+  library.profiles[0].alias = emoji
+  let generated = try #require(library.link(library.profiles[0], "udp"))
+  #expect(generated.utf8.count <= 2048)
+  let parsed = try Access(generated)
+  #expect(parsed.credential == library.profiles[0].credentials[0])
+  server.countryCode = "NL"
+  #expect(server.linkTitle(name: "nl-  iPhone", variant: "packet-up") == "NL-iPhone-TCP")
+  #expect(server.linkTitle(name: "NL-", variant: "udp") == "NL-Device-UDP")
+  server.countryCode = "FI"
+  #expect(server.linkTitle(name: "ﬁ-", variant: "packet-up") == "FI-ﬁ--TCP")
+  server.countryCode = "SS"
+  #expect(server.linkTitle(name: "ß-", variant: "udp") == "SS-ß--UDP")
+  #expect(server.linkTitle(name: "ß-Phone", variant: "packet-up") == "SS-ß-Phone-TCP")
+}
+
+@Test func caseInsensitiveHy2ImportAvoidsDuplicateCounter() throws {
+  let first = ImportPreview(
+    "hysteria2://Phone:secret@example.org:443/#Phone-UDP", into: Library())
+  let sameCaseChanged = ImportPreview(
+    "hysteria2://phone:secret@example.org:443/#Phone-UDP", into: first.library)
+  #expect(sameCaseChanged.lines[0].issue == nil)
+  #expect(sameCaseChanged.library.profiles.count == 1)
+  let differentPassOtherName = ImportPreview(
+    "hysteria2://phone:other@example.org:443/#Renamed-UDP", into: first.library)
+  #expect(differentPassOtherName.lines[0].issue == .conflict)
+  #expect(differentPassOtherName.library.profiles.count == 1)
+  var renamed = first.library
+  renamed.servers[0].name = "Amsterdam"
+  renamed.profiles[0].alias = "Мой телефон"
+  let exported = try #require(renamed.link(renamed.profiles[0], "udp"))
+  let reimported = ImportPreview(exported, into: renamed)
+  #expect(reimported.lines[0].issue == nil)
+  #expect(reimported.library.profiles.count == 1)
+  let snapshot = DiscoveredServer(
+    schema: 1, path: "/fixture", host: "", sni: "", mode: .packetUp, salamander: nil,
+    vless: [], hy2: [.init(login: "Phone", password: "secret")])
+  let plan = try DiscoveryPlan(
+    snapshot, server: reimported.library.servers[0], library: reimported.library)
+  let synced = try plan.synchronized()
+  #expect(synced.profiles.count == 1)
+  #expect(synced.profiles[0].bindings[.hysteria2] != nil)
+  #expect(synced.profiles[0].technicalNames[.hysteria2] == "Phone")
+  #expect(
+    try DiscoveryPlan(snapshot, server: synced.servers[0], library: synced).synchronized() == synced
+  )
+}
+
+@MainActor @Test func storeResetsCleanupFlagPrunesTemplatesAndRestrictsPermissions() throws {
+  final class FlakyDeleteVault: SecretStore {
+    var data: [UUID: Data] = [:]
+    var failRemove = false
+    func read(_ reference: UUID) throws -> Data { try #require(data[reference]) }
+    func insert(_ value: Data, at reference: UUID) throws { data[reference] = value }
+    func remove(_ reference: UUID) throws {
+      if failRemove { throw CocoaError(.fileWriteNoPermission) }
+      data[reference] = nil
+    }
+  }
+  let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: path) }
+  let vault = FlakyDeleteVault()
+  let store = try ServerStore(directory: path, secrets: vault)
+  var library = ImportPreview(udp, into: Library()).library
+  let orphanID = UUID()
+  library.templates[orphanID] = library.templates[library.servers[0].id]
+  try store.save(library)
+  #expect(store.library.templates[orphanID] == nil)
+  let attrs = try FileManager.default.attributesOfItem(
+    atPath: path.appending(path: "servers.json").path)
+  #expect((attrs[.posixPermissions] as? Int) == 0o600)
+  vault.failRemove = true
+  try store.save(store.library)
+  #expect(store.cleanupFailed)
+  vault.failRemove = false
+  try store.save(store.library)
+  #expect(!store.cleanupFailed)
+}
+
 @MainActor @Test func compactKeychainReadOnce() throws {
   let path = URL.temporaryDirectory.appending(path: UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: path) }
@@ -197,4 +281,24 @@ func keychainAcrossLaunches() throws {
   let id = try #require(vault.data.keys.first)
   vault.data[id] = Data([1, 2, 3])
   #expect(throws: Error.self) { try ServerStore(directory: path, secrets: vault) }
+}
+
+@MainActor @Test func initialLoadReadsSecretsOffMainThread() async throws {
+  struct Snapshot: SecretStore, Sendable {
+    let values: [UUID: Data]
+    func read(_ reference: UUID) throws -> Data {
+      #expect(!Thread.isMainThread)
+      return try #require(values[reference])
+    }
+    func insert(_ data: Data, at reference: UUID) { Issue.record("Unexpected write on load") }
+    func remove(_ reference: UUID) { Issue.record("Unexpected deletion on load") }
+  }
+  let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let mock = Vault()
+  let store = try ServerStore(directory: dir, secrets: mock)
+  let original = ImportPreview(udp, into: Library()).library
+  try store.save(original)
+  let loaded = try await ServerStore.open(directory: dir, secrets: Snapshot(values: mock.data))
+  #expect(loaded.library == original)
 }

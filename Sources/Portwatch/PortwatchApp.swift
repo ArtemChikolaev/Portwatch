@@ -27,6 +27,7 @@ final class SessionDelegate: NSObject, NSApplicationDelegate {
   @AppStorage("showDock") var showDock = true
   @State private var store: ServerStore?
   @State private var failed = false
+  @State private var loading = false
   @State private var monitor = HealthMonitor()
   @State private var selected: UUID?
   @Environment(\.openWindow) private var openWindow
@@ -34,19 +35,11 @@ final class SessionDelegate: NSObject, NSApplicationDelegate {
   init() {
     #if DEBUG
       if CommandLine.arguments.contains("--render") {
-        DispatchQueue.main.async { renderScreens() }
+        Task { await renderScreens() }
         return
       }
     #endif
-    do {
-      let loaded = try ServerStore()
-      _store = State(initialValue: loaded)
-      _selected = State(initialValue: loaded.library.servers.first?.id)
-      let health = HealthMonitor()
-      health.store = loaded
-      health.configure(loaded.library)
-      _monitor = State(initialValue: health)
-    } catch { _failed = State(initialValue: true) }
+    AdminSession.migratePreferences()
   }
   var body: some Scene {
     Window("Portwatch", id: "main") {
@@ -58,10 +51,28 @@ final class SessionDelegate: NSObject, NSApplicationDelegate {
               AdminSession.shared.validate(store.library.servers)
             }
         } else if failed {
-          ContentUnavailableView(localized("Cannot open library or Keychain"), systemImage: "lock")
-          Button(localized("Retry")) { start() }
+          ContentUnavailableView {
+            Label(localized("Cannot open library or Keychain"), systemImage: "lock")
+          } description: {
+            Text(
+              localized(
+                "macOS Keychain access is separate from VPS SSH login. Allow Keychain access and retry."
+              ))
+          } actions: {
+            Button(localized("Retry")) { start() }.buttonStyle(.borderedProminent)
+          }
         } else {
-          ProgressView()
+          VStack(spacing: 14) {
+            ProgressView()
+            Text(localized("Opening your library")).font(.headline)
+            Text(
+              localized(
+                "If macOS asks for your login keychain password, choose Always Allow to remember access for Portwatch."
+              )
+            )
+            .font(.callout).foregroundStyle(.secondary)
+            .multilineTextAlignment(.center).frame(width: 380)
+          }.onAppear { start() }
         }
       }.frame(minWidth: 910, minHeight: 540)
         .preferredColorScheme(
@@ -85,16 +96,27 @@ final class SessionDelegate: NSObject, NSApplicationDelegate {
           appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
     }
     .onChange(of: showDock, initial: true) {
+      if !failed { start() }
       NSApp.setActivationPolicy(showDock ? .regular : .accessory)
     }
   }
   private func start() {
-    do {
-      let loaded = try ServerStore()
-      monitor.store = loaded
-      store = loaded
-      selected = loaded.library.servers.first?.id
-    } catch { failed = true }
+    #if DEBUG
+      if CommandLine.arguments.contains("--render") { return }
+    #endif
+    guard !loading, store == nil else { return }
+    loading = true
+    failed = false
+    Task {
+      defer { loading = false }
+      do {
+        let loaded = try await ServerStore.open()
+        monitor.store = loaded
+        monitor.configure(loaded.library)
+        store = loaded
+        selected = loaded.library.servers.first?.id
+      } catch { failed = true }
+    }
   }
 }
 
@@ -103,11 +125,13 @@ struct Preferences: View {
   @AppStorage("appearance") var appearance = "system"
   @AppStorage("alerts") var alerts = false
   @AppStorage("reuseSSH") var reuseSSH = true
+  @AppStorage("reuseVPSPassword") var reuseVPSPassword = true
+  @AppStorage("liveTraffic") var liveTraffic = true
   @AppStorage("localClipboardOnly") var localClipboardOnly = false
   @State private var atLogin = SMAppService.mainApp.status == .enabled
   @State private var error = false
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: 11) {
       HStack {
         Text(localized("Appearance"))
         Spacer()
@@ -144,6 +168,7 @@ struct Preferences: View {
               error = enabled != atLogin
             } catch { self.error = true }
           }))
+      switchRow(localized("Live traffic in the active window"), isOn: $liveTraffic)
       if error {
         Button(localized("Review Login Items")) { SMAppService.openSystemSettingsLoginItems() }
       }
@@ -155,16 +180,18 @@ struct Preferences: View {
       }
       Divider()
       VStack(alignment: .leading, spacing: 5) {
-        switchRow(localized("Remember SSH login"), isOn: $reuseSSH)
-          .onChange(of: reuseSSH) { if !reuseSSH { AdminSession.shared.close() } }
-        if AdminSession.shared.active {
-          Button(localized("Forget all session logins")) { AdminSession.shared.close() }
-        } else {
-          Text(
-            localized(
-              "Passwords stay in memory until you quit. Key file paths are remembered on this Mac.")
-          )
+        switchRow(localized("Remember SSH key path"), isOn: $reuseSSH)
+          .onChange(of: reuseSSH) {
+            if !reuseSSH { AdminSession.shared.forgetAll(password: false) }
+          }
+        switchRow(localized("Remember VPS password"), isOn: $reuseVPSPassword)
+          .onChange(of: reuseVPSPassword) {
+            if !reuseVPSPassword { AdminSession.shared.forgetAll(password: true) }
+          }
+        Text(localized("Passwords stay in memory until you quit Portwatch."))
           .font(.callout).foregroundStyle(.secondary)
+        if AdminSession.shared.active {
+          Button(localized("Forget all session logins")) { AdminSession.shared.forgetAll() }
         }
       }
       Divider()
@@ -182,6 +209,7 @@ struct Preferences: View {
     .lineLimit(nil)
     .padding(20)
     .fixedSize(horizontal: false, vertical: true)
+    .onAppear { atLogin = SMAppService.mainApp.status == .enabled }
   }
 
   private func switchRow(_ title: String, isOn: Binding<Bool>) -> some View {

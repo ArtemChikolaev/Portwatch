@@ -7,8 +7,7 @@ struct DeviceRow: View {
   let period: Period
   let traffic: Traffic?
   let peak: Int64
-  let measuredAt: Date
-  let current: Bool
+  let activity: LiveActivity?
   let revoke: (() -> Void)?
   let editAlias: () -> Void
   let open: (String?) -> Void
@@ -40,16 +39,19 @@ struct DeviceRow: View {
       }.frame(maxWidth: .infinity, alignment: .leading).help(
         profile.technicalSummary.isEmpty ? profile.displayName : profile.technicalSummary)
       HStack(spacing: 5) {
-        if let primary = profile.mainXHTTP { badge("XHTTP", .blue, primary) }
-        if profile.variants.contains("udp") { badge("HY2", .mint, "udp") }
+        if let primary = profile.mainXHTTP { badge("XHTTP", primary) }
+        if profile.variants.contains("udp") { badge("HY2", "udp") }
       }.frame(width: 125, alignment: .leading)
       VStack(alignment: .trailing, spacing: 6) {
         if let traffic {
           Text(bytes(traffic.volume) + (traffic.gap ? " ⚠" : "")).monospacedDigit()
+            .accessibilityLabel(
+              bytes(traffic.volume)
+                + (traffic.gap ? ", " + localized("History incomplete") : ""))
           ZStack(alignment: .leading) {
             Capsule().fill(.quaternary)
             Capsule().fill(.blue).frame(width: barWidth(traffic.volume))
-          }.frame(width: 100, height: 4)
+          }.frame(width: 100, height: 4).accessibilityHidden(true)
         } else {
           Text(localized(profile.bindings.isEmpty ? "Not linked" : "No data")).foregroundStyle(
             .secondary)
@@ -102,34 +104,39 @@ struct DeviceRow: View {
       localized("Last activity") + " · " + timestamp(reading.usage(profile, .all)?.active))
     return lines.joined(separator: "\n")
   }
-  private func badge(_ title: String, _ color: Color, _ variant: String) -> some View {
+  private func badge(_ title: String, _ variant: String) -> some View {
     let kind: Transport = variant == "udp" ? .hysteria2 : .vless
     let traffic = reading.usage(profile, period, kind: kind)
     let last = reading.usage(profile, .all, kind: kind)?.active
-    let state = TransportActivity.classify(traffic, last: last, now: measuredAt, current: current)
+    let measured = activity?.hasTraffic(profile, kind)
+    let active = measured == true
     let action = localized("Show QR code") + " · " + variantTitle(variant)
     let status =
-      state == .recent
-      ? localized("Traffic in the last 5 minutes")
-      : (traffic.map(pair) ?? localized("No data"))
+      active
+      ? localized("Traffic in the latest LIVE interval")
+      : (measured == nil
+        ? localized("No live data") : localized("No traffic in the latest LIVE interval"))
     return Button {
       open(variant)
     } label: {
       HStack(spacing: 4) {
-        if state == .recent { Circle().frame(width: 5, height: 5) }
+        if active { Circle().frame(width: 5, height: 5) }
         Text(title).font(.system(size: 11, weight: .semibold))
       }
-      .foregroundStyle(state == .recent ? Color.white : (state == .used ? color : Color.secondary))
+      .foregroundStyle(active ? Color.white : Color.secondary)
       .padding(.horizontal, 7).padding(.vertical, 4)
       .background(
-        state == .recent
+        active
           ? (kind == .vless
             ? Color(red: 0.02, green: 0.38, blue: 0.85) : Color(red: 0, green: 0.46, blue: 0.4))
-          : (state == .used ? color.opacity(0.13) : Color.secondary.opacity(0.09)),
+          : Color.secondary.opacity(0.09),
         in: RoundedRectangle(cornerRadius: 6))
     }.buttonStyle(.plain)
       .help(
-        [action, status, localized("Last activity") + " · " + timestamp(last)].joined(
+        [
+          action, status, traffic.map(pair) ?? localized("No data"),
+          localized("Last activity") + " · " + timestamp(last),
+        ].joined(
           separator: "\n")
       )
       .accessibilityLabel(action).accessibilityValue(status)

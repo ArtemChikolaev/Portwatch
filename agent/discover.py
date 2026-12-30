@@ -80,13 +80,25 @@ def profiles(xray, hy):
         value = obfs["salamander"]["password"]
         check(isinstance(value, str) and value)
         result["salamander"] = value
+    seen_uuids = set()
+    seen_labels = set()
     for client in entries[0]["settings"]["clients"]:
         check(not client.get("flow"))
         label = client.get("email") or ""
-        result["vless"].append({"uuid": str(uuid.UUID(client["id"])), "label": label})
+        uid = str(uuid.UUID(client["id"]))
+        check(uid not in seen_uuids)
+        seen_uuids.add(uid)
+        if label:
+            check(label not in seen_labels)
+            seen_labels.add(label)
+        result["vless"].append({"uuid": uid, "label": label})
+    seen_logins = set()
     for login, password in hy["auth"]["userpass"].items():
         check(isinstance(login, str) and login and ":" not in login)
         check(isinstance(password, str) and password)
+        lower = login.lower()
+        check(lower not in seen_logins)
+        seen_logins.add(lower)
         result["hy2"].append({"login": login, "password": password})
     return result
 

@@ -1,6 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# A signature tied to a binary hash makes each rebuild a different Keychain
+# client. Use the same signer for both executables and fail before packaging
+# if this Mac has no unambiguous development identity.
+identity="${CODESIGN_IDENTITY:-}"
+if [[ -z "$identity" ]]; then
+    identity=$(security find-identity -v -p codesigning | awk '/"Apple Development: / {print $2}')
+    if [[ ! "$identity" =~ ^[[:xdigit:]]{40}$ ]]; then
+        echo "Set CODESIGN_IDENTITY to one valid signing identity for Portwatch." >&2
+        exit 1
+    fi
+fi
+if [[ "$identity" == "-" ]]; then
+    echo "Portwatch needs a stable signing identity for Keychain access." >&2
+    exit 1
+fi
 swift test
 (cd agent && go test ./...)
 ./scripts/agent.sh
@@ -13,7 +28,7 @@ for arch in arm64 x86_64; do
     xcrun swiftc -swift-version 6 -O -target "$arch-apple-macosx14.0" scripts/PasswordPrompt.swift -o ".build/PasswordPrompt-$arch"
 done
 lipo -create .build/PasswordPrompt-{arm64,x86_64} -output "$app/Contents/Helpers/PasswordPrompt"
-codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$app/Contents/Helpers/PasswordPrompt"
+codesign --force --options runtime --sign "$identity" "$app/Contents/Helpers/PasswordPrompt"
 cp agent/install.py agent/discover.py agent/manage.py .build/agents/portwatch-agent-{arm64,amd64} "$app/Contents/Resources/"
 if [[ ! -f .build/Portwatch.icns || scripts/icon.swift -nt .build/Portwatch.icns ]]; then
     swift scripts/icon.swift .build/Portwatch.iconset
@@ -35,6 +50,9 @@ while IFS= read -r path; do
         install_name_tool -delete_rpath "$path" "$bin"
     fi
 done < <(otool -arch all -l "$bin" | awk '/cmd LC_RPATH/{getline; getline; sub(/^ *path /,""); sub(/ \(offset .*/,""); print}' | sort -u)
-codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$app"
+codesign --force --options runtime --sign "$identity" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
+for target in "$app" "$app/Contents/Helpers/PasswordPrompt"; do
+    codesign --verify --all-architectures --strict -R='anchor apple generic' "$target"
+done
 echo "$app"

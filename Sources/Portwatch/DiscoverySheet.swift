@@ -25,16 +25,14 @@ struct DiscoverySheet: View {
     _port = State(initialValue: String(existing?.ssh.port ?? 22))
   }
 
-  private var usesSnapshot: Bool {
-    existing?.ssh.monitors == true
-      && FileManager.default.fileExists(
-        atPath: ProfileSync.keyFile(draft.id, directory: ServerStore.directory).path)
-  }
+  @State private var usesSnapshot = false
+  @State private var validKey = false
+  @State private var readTask: Task<Void, Never>?
 
   private var valid: Bool {
     Host.normalize(draft.host) != nil && (1...65535).contains(Int(port) ?? 0)
-      && !administrator.isEmpty && administrator != "portwatch-read"
-      && (key.isEmpty || (key.hasPrefix("/") && key != draft.ssh.keyFile && !key.hasSuffix(".pub")))
+      && SSHEndpoint.isValidUser(administrator) && administrator != "portwatch-read"
+      && (key.isEmpty || validKey)
   }
 
   var body: some View {
@@ -43,59 +41,62 @@ struct DiscoverySheet: View {
         localized(existing == nil ? "Import server via SSH" : "Find profiles on VPS"),
         systemImage: "server.rack"
       ).font(.title2.bold())
-      if let plan, let server = verified {
-        Text(server.name + " · " + server.host).foregroundStyle(.secondary).lineLimit(1)
-        DiscoveryPreview(plan: plan, selected: $selected, pairs: $pairs)
-        if !server.ssh.monitors {
-          Text(localized("You can connect monitoring separately after import."))
-            .font(.callout).foregroundStyle(.secondary)
-        }
-      } else if usesSnapshot {
-        Text(draft.name).font(.headline)
-        if warning == nil { Text(localized("Loading encrypted profiles from the VPS…")) }
-      } else if let server = verified, let fingerprint = server.ssh.fingerprint {
-        Text(server.host + " · SSH " + String(server.ssh.port))
-        Text(localized("Compare with the Ed25519 fingerprint in the provider console."))
-        Text(fingerprint).font(.body.monospaced()).textSelection(.enabled)
-        Text("ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256")
-          .font(.callout.monospaced()).textSelection(.enabled).foregroundStyle(.secondary)
-      } else {
-        Text(
-          localized(
-            "Read Xray and Hysteria 2 client settings over SSH. No service changes or restarts.")
-        )
-        .fixedSize(horizontal: false, vertical: true)
-        Form {
-          if existing == nil {
-            TextField(localized("Name"), text: $draft.name, prompt: Text(localized("Optional")))
-            TextField(localized("Host or IP"), text: $draft.host)
-            TextField(localized("SSH port"), text: $port)
-          } else {
-            LabeledContent(localized("Server"), value: draft.name + " · " + draft.host)
+      SheetContent {
+        if let plan, let server = verified {
+          Text(server.name + " · " + server.host).foregroundStyle(.secondary).lineLimit(1)
+          DiscoveryPreview(plan: plan, selected: $selected, pairs: $pairs)
+          if !server.ssh.monitors {
+            Text(localized("You can connect monitoring separately after import."))
+              .font(.callout).foregroundStyle(.secondary)
           }
-          TextField(localized("Administrator"), text: $administrator)
-          FileChoice(label: localized("Admin key"), path: $key)
-        }
-        Text(
-          localized(
-            "Select a private admin key or use ssh-agent. Requires root or sudo without a password. The monitoring key cannot import profiles."
+        } else if usesSnapshot {
+          Text(draft.name).font(.headline)
+          if warning == nil { Text(localized("Loading encrypted profiles from the VPS…")) }
+        } else if let server = verified, let fingerprint = server.ssh.fingerprint {
+          Text(server.host + " · SSH " + String(server.ssh.port))
+          Text(localized("Compare with the Ed25519 fingerprint in the provider console."))
+          Text(fingerprint).font(.body.monospaced()).textSelection(.enabled)
+          Text("ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256")
+            .font(.callout.monospaced()).textSelection(.enabled).foregroundStyle(.secondary)
+        } else {
+          Text(
+            localized(
+              "Read Xray and Hysteria 2 client settings over SSH. No service changes or restarts.")
           )
-        )
-        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        Divider()
-        Label(
-          localized("Only selected profiles are saved in Keychain. Admin access is temporary."),
-          systemImage: "lock.shield"
-        )
-        .font(.callout).fixedSize(horizontal: false, vertical: true)
-      }
-      if let warning {
-        Text(warning).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+          .fixedSize(horizontal: false, vertical: true)
+          Form {
+            if existing == nil {
+              TextField(localized("Name"), text: $draft.name, prompt: Text(localized("Optional")))
+              TextField(localized("Host or IP"), text: $draft.host)
+              TextField(localized("SSH port"), text: $port)
+            } else {
+              LabeledContent(localized("Server"), value: draft.name + " · " + draft.host)
+            }
+            TextField(localized("Administrator"), text: $administrator)
+            FileChoice(label: localized("Admin key"), path: $key)
+          }
+          Text(
+            localized(
+              "Select a private admin key or use ssh-agent. Requires root or sudo without a password. The monitoring key cannot import profiles."
+            )
+          )
+          .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          Divider()
+          Label(
+            localized("Only selected profiles are saved in Keychain. Admin access is temporary."),
+            systemImage: "lock.shield"
+          )
+          .font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
+        if let warning {
+          Text(warning).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        }
       }
       HStack {
         Cancel()
         if verified != nil && !usesSnapshot {
           Button(localized("Back")) {
+            readTask?.cancel()
             verified = nil
             plan = nil
             selected = []
@@ -125,15 +126,30 @@ struct DiscoverySheet: View {
         }
       }
     }.padding(24).frame(width: 590).disabled(busy).interactiveDismissDisabled(busy)
-      .onAppear { if usesSnapshot && plan == nil && !busy { start(nil) } }
+      .task {
+        guard existing?.ssh.monitors == true else { return }
+        let hasKey = await ProfileSync.hasKey(draft.id, directory: ServerStore.directory)
+        guard !Task.isCancelled, !busy, plan == nil else { return }
+        usesSnapshot = hasKey
+        if hasKey { start(nil) }
+      }
+      .task(id: key) {
+        validKey = false
+        let valid = await SSHEndpoint.validAdminKey(key, monitoring: draft.ssh.keyFile)
+        if !Task.isCancelled { validKey = valid }
+      }
+      .onDisappear { readTask?.cancel() }
   }
 
   private func start(_ confirmed: Server?) {
     guard let host = Host.normalize(draft.host), let port = Int(port) else { return }
     busy = true
     warning = nil
-    Task {
-      defer { busy = false }
+    readTask = Task {
+      defer {
+        busy = false
+        readTask = nil
+      }
       do {
         let saved = library.servers.first { $0.host == host }
         var server = confirmed ?? saved ?? draft
@@ -158,7 +174,8 @@ struct DiscoverySheet: View {
           }
           result = try await client.profiles(revision: revision)
         } else {
-          guard key.isEmpty || key != server.ssh.keyFile, let resources = Bundle.main.resourceURL
+          guard key.isEmpty || !SSHEndpoint.sameKeyPath(key, server.ssh.keyFile),
+            let resources = Bundle.main.resourceURL
           else { throw SSHFailure.configuration }
           var admin = server
           admin.ssh.user = administrator
@@ -166,6 +183,7 @@ struct DiscoverySheet: View {
           result = try await ServerClient(admin, directory: ServerStore.directory).discover(
             resources: resources)
         }
+        try Task.checkCancellation()
         let preview = try DiscoveryPlan(result, server: server, library: library)
         selected = Set(preview.items.map(\.id))
         pairs = preview.suggested

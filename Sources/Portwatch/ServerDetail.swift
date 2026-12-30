@@ -2,6 +2,7 @@ import PortwatchCore
 import SwiftUI
 
 struct ServerDetail<Options: View>: View {
+  let monitor: HealthMonitor
   let server: Server
   let profiles: [Profile]
   let reading: Reading
@@ -13,6 +14,8 @@ struct ServerDetail<Options: View>: View {
   @ViewBuilder let options: () -> Options
   @State private var query = ""
   @State private var details = false
+  @State private var showTraffic = false
+  @AppStorage("liveTraffic") private var liveTraffic = true
 
   private var filtered: [Profile] {
     let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -33,7 +36,7 @@ struct ServerDetail<Options: View>: View {
         profileHeader
         HStack(spacing: 8) {
           Text(localized("Device").uppercased()).frame(maxWidth: .infinity, alignment: .leading)
-          Text(localized("Connections").uppercased()).frame(width: 125, alignment: .leading)
+          Text(localized("Protocols").uppercased()).frame(width: 125, alignment: .leading)
           Text(localized("Traffic").uppercased()).frame(width: 123, alignment: .trailing)
           Text(localized("Access").uppercased()).frame(width: 96, alignment: .trailing)
         }.captionStyle().padding(.horizontal, 17)
@@ -41,6 +44,9 @@ struct ServerDetail<Options: View>: View {
       }
       footer(summary)
     }.padding(.horizontal, 26).padding(.top, 36).padding(.bottom, 16)
+      .sheet(isPresented: $showTraffic) {
+        TrafficSheet(server: server, profiles: profiles, monitor: monitor, initial: period)
+      }
   }
 
   private var header: some View {
@@ -82,17 +88,41 @@ struct ServerDetail<Options: View>: View {
         localized("Status"), health.label,
         linked ? (reading.warning ?? checked) : localized("Not linked"),
         health.symbol, health.color)
+      Button {
+        showTraffic = true
+      } label: {
+        metric(
+          localized("Traffic") + " · " + localized(period == .all ? "All time" : period.rawValue),
+          summary.traffic.map { bytes($0.volume) } ?? "—",
+          summary.traffic.map { "↓ " + bytes($0.down) + "   ↑ " + bytes($0.up) }
+            ?? localized("No data"),
+          "chart.bar.fill", .blue
+        ).contentShape(Rectangle())
+      }.buttonStyle(.plain)
+        .help(localized("Traffic by day and hour"))
+        .accessibilityHint(localized("Traffic by day and hour"))
       metric(
-        localized("Traffic") + " · " + localized(period == .all ? "All time" : period.rawValue),
-        summary.traffic.map { bytes($0.volume) } ?? "—",
-        summary.traffic.map { "↓ " + bytes($0.down) + "   ↑ " + bytes($0.up) }
-          ?? localized("No data"),
-        "chart.xyaxis.line", .blue)
-      metric(
-        localized("Activity"),
-        health == .unknown ? "—" : summary.active.map(activeLabel) ?? "—",
-        localized("In the last 5 minutes"), "waveform.path.ecg", .mint)
+        localized("Activity") + (summary.activity == nil ? "" : " · LIVE"),
+        summary.active.map(activeLabel) ?? "—",
+        activityDetail(summary),
+        "waveform.path.ecg", summary.activity == nil ? .secondary : .mint
+      )
+      .help(
+        localized("Color and a dot indicate recent traffic. Only the device knows its VPN status."))
     }
+  }
+
+  private func activityDetail(_ summary: ProfileSummary) -> String {
+    if let interval = summary.activity {
+      guard summary.active != nil else { return localized("No data") }
+      return String(format: localized("Traffic over the last %lld s"), interval.seconds)
+    }
+    guard linked else { return localized("Not linked") }
+    guard liveTraffic else { return localized("LIVE is off") }
+    if let status = reading.state.status, status.live != true {
+      return localized("Update the agent")
+    }
+    return localized(reading.liveAt == nil ? "No live data" : "Waiting for next sample")
   }
 
   private func activeLabel(_ count: Int) -> String {
@@ -107,7 +137,8 @@ struct ServerDetail<Options: View>: View {
       unit = "profiles"
     }
     let ru =
-      Bundle.main.preferredLocalizations.first == "ru" || CommandLine.arguments.contains("--render")
+      Bundle.main.preferredLocalizations.first?.hasPrefix("ru") == true
+      || CommandLine.arguments.contains("--render")
     return String(count) + " " + localized(ru ? unit : (count == 1 ? "profile" : "profiles"))
   }
 
@@ -167,7 +198,7 @@ struct ServerDetail<Options: View>: View {
       DeviceRow(
         profile: profile, reading: reading, period: period,
         traffic: summary.records[profile.id], peak: summary.peak,
-        measuredAt: summary.measuredAt, current: summary.current && health != .unknown,
+        activity: summary.activity,
         revoke: linked ? { edit(.manage(server, profile)) } : nil,
         editAlias: { edit(.profile(profile)) }, open: { edit(.access(profile, $0)) },
         copy: { copy(profile, $0) }, rowHeight: height
@@ -212,8 +243,26 @@ struct ServerDetail<Options: View>: View {
                     Duration.seconds($0).formatted(
                       .units(allowed: [.days, .hours, .minutes], width: .abbreviated))
                   } ?? "—"))
-              Text(localized("Last traffic") + " · " + timestamp(s.lastActive))
+              let latest = reading.totals[.all]?.values.map(\.active).max() ?? 0
+              Text(localized("Last traffic") + " · " + timestamp(max(latest, s.lastActive ?? 0)))
               Text("Portwatch Agent " + s.version).foregroundStyle(.secondary)
+              if let live = reading.liveAt {
+                Text(
+                  localized("Last sample") + " · "
+                    + Date(timeIntervalSince1970: Double(live)).formatted(
+                      date: .omitted, time: .standard)
+                )
+                .monospacedDigit()
+              }
+              Text(
+                localized(
+                  reading.liveAt != nil
+                    ? "Live traffic every 5 seconds via SSH"
+                    : (s.live == true
+                      ? "Traffic updates every minute" : "Update the VPS agent for live traffic."))
+              )
+              .font(.callout).foregroundStyle(.secondary).fixedSize(
+                horizontal: false, vertical: true)
             } else {
               Text(localized("No data"))
             }
@@ -230,10 +279,12 @@ struct ServerDetail<Options: View>: View {
         .lineLimit(1).help(notice)
       }
       if reading.hasUnmatchedCounters(profiles) {
-        Button(localized("Unmatched counters · Find profiles")) { edit(.discover(server)) }
-          .buttonStyle(.link)
+        let label = localized("Unmatched counters · Find profiles")
+        Button(label) { edit(.discover(server)) }
+          .buttonStyle(.link).lineLimit(1).truncationMode(.tail).help(label)
       } else if summary.traffic?.gap == true || reading.missing {
         Label(localized("History incomplete"), systemImage: "exclamationmark.triangle")
+          .lineLimit(1).help(localized("History incomplete"))
       } else if reading.profileNotice == nil && profiles.contains(where: { $0.shared }) {
         Text(localized("Shared counter for all XHTTP modes")).lineLimit(1)
       }
@@ -295,7 +346,8 @@ struct DeviceSearch: View {
         } label: {
           Image(systemName: "xmark.circle.fill")
         }
-        .buttonStyle(.plain).foregroundStyle(.secondary).help(localized("Clear search"))
+        .buttonStyle(.plain).foregroundStyle(.secondary)
+        .help(localized("Clear search")).accessibilityLabel(localized("Clear search"))
       }
     }.padding(.horizontal, 9).padding(.vertical, 6)
       .frame(minWidth: 140, idealWidth: 178, maxWidth: 195)

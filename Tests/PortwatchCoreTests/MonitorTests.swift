@@ -142,3 +142,92 @@ func changedVMHostKey() async throws {
   try await history.apply(page, requested: 0)
   #expect(try await history.totals(at: Date()).isEmpty)
 }
+
+@Test func revokedCountersPersistAcrossReopen() async throws {
+  let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: url) }
+  let history = try History(at: url)
+  try await history.markRevoked(["ctr1", "ctr2"], at: 1_800_000_100)
+  try await history.markRevoked(["ctr1"], at: 1_800_000_050)
+  try await history.markRevoked(["ctr2"], at: 1_800_000_200)
+  let reopened = try History(at: url)
+  let map = try await reopened.revokedCounters()
+  #expect(map["ctr1"] == 1_800_000_100)
+  #expect(map["ctr2"] == 1_800_000_200)
+}
+
+@Test func utcTrafficHistoryCountsReplacementsAndKeepsMissingHoursEmpty() async throws {
+  let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  let history = try await History.open(at: file)
+  let day: Int64 = 20_000 * 86400
+  let date = Date(timeIntervalSince1970: Double(day + 7200))
+  func minute(_ id: String, _ offset: Int64, _ up: Int64, _ down: Int64, gap: Bool = false)
+    -> UsagePage.Item
+  {
+    .init(
+      id: id, start: day + offset, span: 60, up: up, down: down, gap: gap, active: day + offset + 1)
+  }
+  var page = UsagePage(
+    schema: 1, history: "db", next: 1, more: false,
+    items: [
+      minute("a", -60, 2, 1), minute("a", 0, 0, 0), minute("a", 3600, 10, 20),
+      minute("b", 3600, 1, 2), minute("unknown", 3600, 999, 999),
+    ])
+  try await history.apply(page, requested: 0)
+  #expect(try await history.totals(at: date)[.today]?["a"]?.up == 10)
+  page.next = 2
+  page.items = [minute("a", 3600, 30, 60), minute("a", 3660, 5, 5, gap: true)]
+  try await history.apply(page, requested: 1)
+  try await history.apply(page, requested: 1)
+  let totals = try await history.totals(at: date)
+  #expect(totals[.all]?["a"]?.up == 37)
+  #expect(totals[.today]?["a"]?.up == 35)
+  #expect(totals[.today]?["a"]?.down == 65)
+  #expect(totals[.today]?["a"]?.gap == true)
+  let outage = date.addingTimeInterval(123)
+  try await history.recordCheck(HealthState(), at: outage)
+  let hours = try await history.buckets(ids: ["a", "b"], start: day, days: 1, hourly: true)
+  #expect(hours.count == 24)
+  #expect(hours[0].traffic?.up == 0)
+  #expect(hours[1].traffic?.up == 36 && hours[1].traffic?.down == 67)
+  #expect(hours[1].firstGap == day + 3660)
+  #expect(hours[2].traffic == nil && hours[2].incidents.first?.kind == .ssh)
+  #expect(hours[2].incidents.first?.at == day + 7323)
+  #expect(hours[3].traffic == nil && !hours[3].warning)
+  let days = try await history.buckets(ids: ["a"], start: day - 86400, days: 2, hourly: false)
+  #expect(days[0].traffic?.up == 2 && days[1].traffic?.up == 35)
+  #expect(try await history.earliestDay() == day - 86400)
+  #expect(try await history.totals(at: date.addingTimeInterval(86400))[.today] == nil)
+  page.next = 3
+  page.items = [minute("a", 0, 33, 99)]
+  page.items[0].span = 86400
+  try await history.apply(page, requested: 2)
+  let compact = try await history.buckets(ids: ["a"], start: day, days: 1, hourly: true)
+  #expect(compact.allSatisfy { $0.dailyOnly && $0.traffic == nil })
+  #expect(try await history.totals(at: date)[.today]?["a"]?.up == 33)
+}
+
+@Test func localRemovalOnlyDeletesOwnedFiles() async throws {
+  let dir = URL(fileURLWithPath: "/tmp").appending(path: UUID().uuidString)
+  let manager = FileManager.default
+  try manager.createDirectory(at: dir.appending(path: "Sync"), withIntermediateDirectories: true)
+  defer { try? manager.removeItem(at: dir) }
+  var server = Server(name: "Fixture", host: "example.org")
+  server.ssh.hostKey = "fixture"
+  let other = ProfileSync.keyFile(UUID(), directory: dir)
+  let owner = dir.appending(path: "admin")
+  server.ssh.keyFile = owner.path
+  let client = ServerClient(server, directory: dir)
+  let files = [
+    ProfileSync.keyFile(server.id, directory: dir),
+    dir.appending(path: "usage-" + server.id.uuidString + ".sqlite"),
+    dir.appending(path: "known_hosts-" + server.id.uuidString.lowercased()),
+    try #require(client.controlSocket),
+  ]
+  for url in files + [other, owner] { try Data("fixture".utf8).write(to: url) }
+  try await client.removeLocalFiles()
+  try await client.removeLocalFiles()
+  #expect(files.allSatisfy { !manager.fileExists(atPath: $0.path) })
+  #expect(manager.fileExists(atPath: other.path) && manager.fileExists(atPath: owner.path))
+}

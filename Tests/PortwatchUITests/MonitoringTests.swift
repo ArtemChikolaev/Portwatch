@@ -27,6 +27,11 @@ import Testing
     #expect(!schedule.isDue(at: time.advanced(by: .seconds(-1))))
     #expect(schedule.isDue(at: time))
   }
+  schedule.record(start: time, failed: true)
+  #expect(!schedule.isDue(at: time.advanced(by: .seconds(15))))
+  schedule.recover(at: time.advanced(by: .seconds(5)), cooldown: .seconds(10))
+  #expect(!schedule.isDue(at: time.advanced(by: .seconds(9))))
+  #expect(schedule.isDue(at: time.advanced(by: .seconds(10))))
   schedule.record(start: time, failed: false)
   #expect(schedule.isDue(at: time.advanced(by: .seconds(60))))
 }
@@ -52,12 +57,12 @@ import Testing
   reading.totals[.all] = ["a": first, "b": second]
   reading.totals[.month] = reading.totals[.all]
   let summary = ProfileSummary([profile], reading: reading, period: .month, now: now)
-  #expect(summary.active == 1)
+  #expect(summary.active == nil)
   #expect(summary.traffic?.volume == 350)
   #expect(summary.peak == 350)
   #expect(
     ProfileSummary([profile], reading: reading, period: .all, now: now.addingTimeInterval(301))
-      .active == 0)
+      .active == nil)
   #expect(ProfileSummary([profile], reading: Reading(), period: .month, now: now).traffic == nil)
 }
 
@@ -136,24 +141,149 @@ import Testing
   var reading = Reading()
   var traffic = Traffic()
   traffic.down = 123
+  traffic.active = 1_800_000_100
   reading.totals[.today] = ["test": traffic]
+  #expect(reading.hasUnmatchedCounters([]))
+  reading.revoked["test"] = 1_800_000_100
+  #expect(!reading.hasUnmatchedCounters([]))
+  reading.totals[.today]?["test"]?.active = 1_800_000_101
   #expect(reading.hasUnmatchedCounters([]))
   var profile = Profile(serverID: UUID(), name: "Test")
   profile.bindings[.vless] = "test"
   #expect(!reading.hasUnmatchedCounters([profile]))
 }
 
-@Test func transportActivityUsesRecentAndSelectedPeriodSeparately() {
-  let now = Date(timeIntervalSince1970: 1_800_000_000)
+@MainActor @Test func editingServerMetadataPreservesMonitoringState() throws {
+  let monitor = HealthMonitor()
+  var server = Server(name: "Amsterdam", host: "example.org")
+  server.ssh.hostKey = "ssh-ed25519 fixture"
+  server.ssh.monitoringPaused = true
+  var library = Library()
+  library.servers = [server]
+  var reading = Reading()
+  let now = Date()
+  let ts = Int64(now.timeIntervalSince1970)
+  let status = try JSONDecoder().decode(
+    Status.self,
+    from: Data(
+      """
+      {"schema":1,"version":"0.4.4","xray":"active","hysteria":"active","tcp":true,"udp":true,"expiry":\(ts + 400_000),"collected":\(ts)}
+      """.utf8))
+  reading.state.record(status, external: true, at: now)
+  monitor.readings[server.id] = reading
+  monitor.configure(library)
+  var edited = library
+  edited.servers[0].name = "Amsterdam · Primary"
+  edited.servers[0].countryCode = "NL"
+  edited.servers[0].notes = "synthetic note"
+  monitor.configure(edited)
+  #expect(monitor.readings[server.id]?.state.status?.xray == "active")
+  var relocated = edited
+  relocated.servers[0].host = "other.example.org"
+  monitor.configure(relocated)
+  #expect(monitor.readings[server.id] == nil)
+}
+
+private let sampleTime: Int64 = 1_800_000_000
+
+private func liveReading() throws -> Reading {
+  var reading = Reading()
+  let status = try JSONDecoder().decode(
+    Status.self,
+    from: Data(
+      """
+      {"schema":1,"version":"0.5.0","live":true,"xray":"active","hysteria":"active","tcp":true,"udp":true,"collected":1800000000,"expiry":1800500000}
+      """.utf8))
+  reading.state.record(status, external: true, at: Date(timeIntervalSince1970: Double(sampleTime)))
+  return reading
+}
+
+private func measurement(_ bytes: Int64, _ offset: Int64 = 0) -> Traffic {
   var traffic = Traffic()
-  traffic.down = 123
-  #expect(
-    TransportActivity.classify(traffic, last: 1_799_999_700, now: now, current: true) == .recent)
-  #expect(
-    TransportActivity.classify(traffic, last: 1_799_999_699, now: now, current: true) == .used)
-  #expect(
-    TransportActivity.classify(traffic, last: 1_799_999_999, now: now, current: false) == .used)
-  #expect(TransportActivity.classify(nil, last: 1_799_999_699, now: now, current: true) == .idle)
-  #expect(TransportActivity.classify(nil, last: 1_799_999_999, now: now, current: true) == .recent)
-  #expect(TransportActivity.classify(Traffic(), last: nil, now: now, current: true) == .idle)
+  traffic.down = bytes
+  traffic.active = sampleTime + offset
+  return traffic
+}
+
+private func summary(_ reading: Reading, after offset: Int64 = 0) -> ProfileSummary {
+  var profile = Profile(serverID: UUID(), name: "Phone")
+  profile.credentials = [
+    .vlessXHTTP(uuid: UUID(), modes: [.packetUp, .auto]), .hysteria2(auth: "fixture-only"),
+  ]
+  profile.bindings = [.vless: "a", .hysteria2: "b"]
+  return ProfileSummary(
+    [profile], reading: reading, period: .month,
+    now: Date(timeIntervalSince1970: Double(sampleTime + offset)))
+}
+
+@Test func firstLiveSampleAndMinuteHistoryNeverLightUpBadges() throws {
+  var reading = try liveReading()
+  let old = ["a": measurement(50, -5), "b": measurement(10, -5)]
+  reading.totals = [.all: old, .month: old]
+  #expect(summary(reading).active == nil)
+  #expect(summary(reading).traffic?.volume == 60)
+  reading.receiveLive(at: sampleTime, totals: [.all: ["a": measurement(400)]], gaps: [])
+  #expect(summary(reading).active == nil)
+  #expect(summary(reading).activity == nil)
+}
+
+@Test func liveHighlightsOnlyNewBytesAndCountsEachProfileOnce() throws {
+  var reading = try liveReading()
+  let old = ["a": measurement(50, -5), "b": measurement(10, -5)]
+  reading.receiveLive(at: sampleTime - 5, totals: [.all: old], gaps: [])
+  var incoming = measurement(10)
+  incoming.up = 10
+  let both = ["a": measurement(60), "b": incoming]
+  reading.receiveLive(at: sampleTime, totals: [.all: both], gaps: [])
+  #expect(summary(reading).activity?.seconds == 5)
+  #expect(summary(reading).activity?.counters == ["a": true, "b": true])
+  #expect(summary(reading).active == 1)
+  let one = ["a": measurement(80, 5), "b": incoming]
+  reading.receiveLive(at: sampleTime + 5, totals: [.all: one], gaps: [])
+  #expect(summary(reading, after: 5).activity?.counters == ["a": true, "b": false])
+  reading.receiveLive(at: sampleTime + 10, totals: [.all: one], gaps: [])
+  #expect(summary(reading, after: 10).active == 0)
+  #expect(summary(reading, after: 10).activity?.counters == ["a": false, "b": false])
+}
+
+@Test func resumeRequiresTwoNewFramesEvenWhenTotalsGrewInBackground() throws {
+  var reading = try liveReading()
+  reading.receiveLive(at: sampleTime - 5, totals: [.all: ["a": measurement(50, -5)]], gaps: [])
+  reading.receiveLive(at: sampleTime, totals: [.all: ["a": measurement(100)]], gaps: [])
+  #expect(summary(reading).active == 1)
+  #expect(summary(reading, after: 10).active == nil)
+  reading.endLive()
+  #expect(reading.liveAt == nil)
+  #expect(reading.rates == nil)
+  #expect(summary(reading).activity == nil)
+  let caughtUp = ["a": measurement(300, 5)]
+  reading.receiveLive(at: sampleTime + 5, totals: [.all: caughtUp], gaps: [])
+  #expect(summary(reading, after: 5).active == nil)
+  reading.receiveLive(at: sampleTime + 10, totals: [.all: caughtUp], gaps: [])
+  #expect(summary(reading, after: 10).active == 0)
+}
+
+@Test func uncertainSamplesCannotShowLiveTraffic() throws {
+  var reading = try liveReading()
+  let old = ["a": measurement(50, -5), "b": measurement(10, -5)]
+  reading.receiveLive(at: sampleTime - 5, totals: [.all: old], gaps: [])
+  var reset = measurement(5)
+  reset.up = 100
+  reading.receiveLive(
+    at: sampleTime, totals: [.all: ["a": reset, "b": measurement(80)]], gaps: ["b"])
+  #expect(summary(reading).activity?.counters.isEmpty == true)
+  #expect(summary(reading).active == nil)
+  reading.receiveLive(
+    at: sampleTime + 5,
+    totals: [.all: ["a": measurement(10, -20), "b": measurement(80)]], gaps: [])
+  #expect(summary(reading, after: 5).activity?.counters == ["b": false])
+  reading.receiveLive(at: sampleTime + 20, totals: [.all: ["a": measurement(100, 20)]], gaps: [])
+  #expect(summary(reading, after: 20).activity == nil)
+  reading.receiveLive(at: sampleTime + 25, totals: [.all: ["a": measurement(200, 25)]], gaps: [])
+  #expect(summary(reading, after: 25).active == 1)
+  reading.missing = true
+  #expect(summary(reading, after: 25).activity == nil)
+  reading.missing = false
+  reading.state.record(nil, external: false, at: Date())
+  #expect(summary(reading, after: 25).activity == nil)
 }

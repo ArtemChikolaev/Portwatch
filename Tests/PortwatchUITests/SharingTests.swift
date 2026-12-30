@@ -86,3 +86,31 @@ import Testing
   defaults.set(true, forKey: "localClipboardOnly")
   #expect(ClipboardService.options(defaults).contains(.currentHostOnly))
 }
+
+@MainActor @Test func longEmojiAndCyrillicNamesProduceDecodableQRCodes() throws {
+  let inputs = [
+    "hysteria2://phone:test@example.org:443/?obfs=salamander&obfs-password=fixture#Phone",
+    "vless://00000000-0000-4000-8000-000000000001@example.org:443?security=tls&type=xhttp&mode=packet-up&path=%2Fa#Phone",
+  ]
+  var library = ImportPreview(inputs.joined(separator: "\n"), into: Library()).library
+  library.servers[0].name = "Амстердам"
+  library.profiles[0].alias = "Телефон 🚀 " + String(repeating: "👨‍👩‍👧‍👦", count: 80)
+  let detector = try #require(
+    CIDetector(
+      ofType: CIDetectorTypeQRCode, context: QRCache.context,
+      options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]))
+  let board = NSPasteboard.withUniqueName()
+  defer { board.releaseGlobally() }
+  for variant in ["packet-up", "udp"] {
+    let url = try #require(library.link(library.profiles[0], variant))
+    #expect(url.utf8.count <= 2048)
+    #expect(ClipboardService.copy(url, on: board))
+    let image = try #require(QRCache.image(url))
+    let code = CIImage(cgImage: image)
+    let background = CIImage(color: .white).cropped(to: code.extent.insetBy(dx: -48, dy: -48))
+    let feature = try #require(
+      detector.features(in: code.composited(over: background)).first as? CIQRCodeFeature)
+    #expect(feature.messageString == url)
+    #expect(feature.messageString == board.string(forType: .string))
+  }
+}

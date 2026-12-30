@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -17,7 +18,7 @@ func snapshot(dir string, now int64) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	checked, err := strconv.ParseInt(string(timestamp), 10, 64)
+	checked, err := strconv.ParseInt(strings.TrimSpace(string(timestamp)), 10, 64)
 	if err != nil || checked <= 0 || checked > now+5 || now-checked > 150 {
 		return nil, "", errors.New("profile snapshot stale")
 	}

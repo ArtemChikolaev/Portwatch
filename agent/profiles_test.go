@@ -9,7 +9,7 @@ import (
 func TestProfileSnapshot(t *testing.T) {
 	dir := t.TempDir() + "/"
 	blob := bytes.Repeat([]byte{123}, 160)
-	for file, b := range map[string][]byte{"checked": []byte("101"), "profiles": blob, "mapping": []byte(`{"Xray":{"phone":"first"},"Hysteria":{"new":"second"},"Secret":"ignore","Unit":"ignore"}`)} {
+	for file, b := range map[string][]byte{"checked": []byte("101\n"), "profiles": blob, "mapping": []byte(`{"Xray":{"phone":"first"},"Hysteria":{"new":"second"},"Secret":"ignore","Unit":"ignore"}`)} {
 		if err := os.WriteFile(dir+file, b, 0600); err != nil {
 			t.Fatal(err)
 		}

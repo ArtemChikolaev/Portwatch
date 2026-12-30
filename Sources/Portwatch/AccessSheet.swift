@@ -153,11 +153,14 @@ struct AccessSheet: View {
             Text(verbatim: caption).font(.callout).foregroundStyle(.secondary)
               .lineLimit(1).truncationMode(.middle).help(caption)
           }
-          if reveal, let image = QRCache.image(link) {
-            Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit().frame(
-              width: 198, height: 198
-            )
-            .padding(14).background(.white, in: RoundedRectangle(cornerRadius: 12))
+          if reveal {
+            if let image = QRCache.image(link) {
+              Image(image, scale: 1, label: Text(localized("QR code")))
+                .interpolation(.none).resizable().scaledToFit().frame(width: 198, height: 198)
+                .padding(14).background(.white, in: RoundedRectangle(cornerRadius: 12))
+            } else {
+              Text(localized("Could not generate QR code")).font(.callout).foregroundStyle(.red)
+            }
           }
           HStack {
             Button(localized(reveal ? "Hide QR code" : "Show QR code")) { reveal.toggle() }

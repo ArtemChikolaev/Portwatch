@@ -186,18 +186,3 @@ package struct DiscoveryPlan {
     return next
   }
 }
-
-extension Credential {
-  var canonical: String {
-    if transport == .hysteria2, let colon = identity.firstIndex(of: ":") {
-      return identity[..<colon].lowercased() + identity[colon...]
-    }
-    return identity
-  }
-  fileprivate var counter: String {
-    let source =
-      transport == .vless ? "vless:" + identity : "hy2:" + String(canonical.prefix { $0 != ":" })
-    return SHA256.hash(data: Data(source.utf8)).prefix(16).map { String(format: "%02x", $0) }
-      .joined()
-  }
-}

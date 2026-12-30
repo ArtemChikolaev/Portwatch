@@ -55,7 +55,7 @@ import Testing
       "\(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)."))
 }
 
-@Test func previewFollowsSelectedDeviceAndCustomName() {
+@Test func previewFollowsSelectedDeviceAndCustomName() throws {
   let server = Server(name: "Amsterdam", host: "example.org")
   for (kind, example) in [
     (DeviceKind.phone, "iPhone"), (.desktop, "Mac"), (.tablet, "iPad"), (.tv, "Apple TV"),
@@ -65,4 +65,13 @@ import Testing
     #expect(kind.preview(" Studio ", server: server, variant: "udp") == "NL-Studio-UDP")
   }
   #expect(DeviceKind.other.exampleName != "iPhone")
+  let base = try Access(
+    "vless://00000000-0000-4000-8000-000000000001@example.org:443?security=tls&type=xhttp&mode=auto&path=%2Fa#Phone"
+  ).template
+  var library = Library()
+  library.servers = [server]
+  library.templates[server.id] = ["auto": base]
+  #expect(ManageSheet.previewVariants(for: server, in: library) == ["packet-up", "udp"])
+  library.templates[server.id] = ["stream-up": base]
+  #expect(ManageSheet.previewVariants(for: server, in: library) == ["stream-up", "udp"])
 }

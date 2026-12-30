@@ -45,6 +45,22 @@ class DiscoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             discover.profiles(self.x, self.h)
 
+    def test_rejects_duplicate_identities_and_labels(self):
+        self.h["auth"]["userpass"] = {"Phone": "fixture", "phone": "other"}
+        with self.assertRaises(ValueError):
+            discover.profiles(self.x, self.h)
+        self.h["auth"]["userpass"] = {"phone": "fixture"}
+        self.x["inbounds"][0]["settings"]["clients"].append(
+            {"email": "phone", "id": "00000000-0000-4000-8000-000000000002"}
+        )
+        with self.assertRaises(ValueError):
+            discover.profiles(self.x, self.h)
+        self.x["inbounds"][0]["settings"]["clients"][1] = {
+            "email": "other", "id": "00000000-0000-4000-8000-000000000001"
+        }
+        with self.assertRaises(ValueError):
+            discover.profiles(self.x, self.h)
+
 
 if __name__ == "__main__":
     unittest.main()

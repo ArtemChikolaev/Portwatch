@@ -32,6 +32,11 @@ struct ManageSheet: View {
   @State private var password = true
   @State private var entry = ""
   @AppStorage("reuseSSH") private var reuseSSH = true
+  @AppStorage("reuseVPSPassword") private var reuseVPSPassword = true
+  private var reuse: Bool { password ? reuseVPSPassword : reuseSSH }
+  @State private var validKey = false
+  @State private var hasSyncKey: Bool?
+  @State private var readTask: Task<Void, Never>?
   @State private var confirm = false
   @State private var busy = false
   @State private var failure: String?
@@ -53,9 +58,12 @@ struct ManageSheet: View {
     self.library = library
     self.save = save
     _draft = State(initialValue: ProfileChange(revoking: target))
-    if UserDefaults.standard.object(forKey: "reuseSSH") as? Bool != false,
-      let login = AdminSession.shared.login(for: server)
-        ?? AdminSession.shared.preferredKey(for: server)
+    let keys = UserDefaults.standard.object(forKey: "reuseSSH") as? Bool != false
+    let passwords = UserDefaults.standard.object(forKey: "reuseVPSPassword") as? Bool != false
+    let preferred = AdminSession.shared.login(
+      for: server, password: keys && passwords ? nil : passwords)
+    if let login = preferred ?? (keys ? AdminSession.shared.preferredKey(for: server) : nil),
+      login.password ? passwords : keys
     {
       _user = State(initialValue: login.user)
       _password = State(initialValue: login.password)
@@ -81,13 +89,11 @@ struct ManageSheet: View {
     #if DEBUG
       if CommandLine.arguments.contains("--render") { return true }
     #endif
-    return server.ssh.monitors
-      && FileManager.default.fileExists(
-        atPath: ProfileSync.keyFile(server.id, directory: ServerStore.directory).path)
+    return server.ssh.monitors && hasSyncKey == true
   }
   private var canSignIn: Bool {
     if password {
-      if reuseSSH, let login = AdminSession.shared.login(for: server), login.password,
+      if reuse, let login = AdminSession.shared.login(for: server, password: true),
         login.user == user
       {
         return true
@@ -95,101 +101,116 @@ struct ManageSheet: View {
       return !entry.isEmpty && entry.utf8.count <= 1024
         && !entry.contains(where: { $0.isNewline || $0 == "\0" })
     }
-    return key.isEmpty
-      || (key.hasPrefix("/") && key != server.ssh.keyFile
-        && !key.hasSuffix(".pub") && FileManager.default.isReadableFile(atPath: key))
+    return key.isEmpty || validKey
   }
   private var valid: Bool {
     available
       && (target != nil
         || (!alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && alias.count <= 100
           && alias.rangeOfCharacter(from: .controlCharacters) == nil))
-      && !user.isEmpty && user != "portwatch-read"
+      && SSHEndpoint.isValidUser(user) && user != "portwatch-read"
       && canSignIn
+  }
+  nonisolated static func previewVariants(for server: Server, in library: Library) -> [String] {
+    let existing = XHTTPMode.allCases.first { library.templates[server.id]?[$0.rawValue] != nil }
+    let tcp = (existing == .auto ? .packetUp : existing) ?? .packetUp
+    return [tcp.rawValue, "udp"]
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Text(title).font(.title2.bold())
       Text(server.name + " · " + server.host).foregroundStyle(.secondary)
-      if saved != nil {
-        Label(
-          localized(
-            target == nil ? "Profile created" : "Profile deleted from the VPS and this Mac"),
-          systemImage: "checkmark.circle.fill"
-        )
-        .font(.headline).foregroundStyle(.green)
-        if let created {
-          Text(created.displayName)
-          HStack {
-            ForEach(created.primaryVariants, id: \.self) { variant in
-              Button {
-                selected = variant
-              } label: {
-                Label(variant == "udp" ? "HY2" : "XHTTP", systemImage: "qrcode")
-              }
-            }
-          }
-        }
-      } else if !available {
-        Text(localized("Encrypted profile sync must be configured on this Mac and VPS."))
-          .fixedSize(horizontal: false, vertical: true)
-      } else if report?.completed != true {
-        if let target {
-          Text(target.displayName).font(.headline)
-          Text(target.technicalSummary).font(.callout.monospaced()).fixedSize(
-            horizontal: false, vertical: true)
-          Text(
+      SheetContent {
+        if saved != nil {
+          Label(
             localized(
-              "Portwatch will delete this profile from the VPS and this Mac. All of its links and QR codes will stop working on every device."
-            )
+              target == nil ? "Profile created" : "Profile deleted from the VPS and this Mac"),
+            systemImage: "checkmark.circle.fill"
           )
-          .fixedSize(horizontal: false, vertical: true).foregroundStyle(.red)
-        } else {
-          Form {
-            TextField(localized("Local name"), text: $alias, prompt: Text(kind.exampleName))
-            Picker(localized("Device"), selection: $kind) {
-              ForEach(DeviceKind.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
-            }
-            LabeledContent(localized("In links and QR codes")) {
-              let name = alias.trimmingCharacters(in: .whitespacesAndNewlines)
-              let mode = XHTTPMode.allCases.first {
-                library.templates[server.id]?[$0.rawValue] != nil
+          .font(.headline).foregroundStyle(.green)
+          if let created {
+            Text(created.displayName)
+            HStack {
+              ForEach(created.primaryVariants, id: \.self) { variant in
+                Button {
+                  selected = variant
+                } label: {
+                  Label(variant == "udp" ? "HY2" : "XHTTP", systemImage: "qrcode")
+                }
               }
-              let preview = [mode?.rawValue ?? "packet-up", "udp"].map {
-                kind.preview(name, server: server, variant: $0)
-              }.joined(separator: "  ·  ")
-              Text(verbatim: preview).lineLimit(1).truncationMode(.middle).help(preview)
-                .foregroundStyle(name.isEmpty ? Color.secondary : Color.primary)
             }
-            LabeledContent(localized("Server ID"), value: draft.login ?? "")
           }
+        } else if !available && hasSyncKey == nil {
+          ProgressView().controlSize(.small)
+        } else if !available {
+          Text(localized("Encrypted profile sync must be configured on this Mac and VPS."))
+            .fixedSize(horizontal: false, vertical: true)
+        } else if report?.completed != true {
+          if let target {
+            Text(target.displayName).font(.headline)
+            Text(target.technicalSummary).font(.callout.monospaced()).fixedSize(
+              horizontal: false, vertical: true)
+            Text(
+              localized(
+                "Portwatch will delete this profile from the VPS and this Mac. All of its links and QR codes will stop working on every device."
+              )
+            )
+            .fixedSize(horizontal: false, vertical: true).foregroundStyle(.red)
+          } else {
+            Form {
+              TextField(localized("Local name"), text: $alias, prompt: Text(kind.exampleName))
+              Picker(localized("Device"), selection: $kind) {
+                ForEach(DeviceKind.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+              }
+              LabeledContent(localized("In links and QR codes")) {
+                let name = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+                let items = Self.previewVariants(for: server, in: library).map {
+                  kind.preview(name, server: server, variant: $0)
+                }
+                let joined = items.joined(separator: "  ·  ")
+                ViewThatFits(in: .horizontal) {
+                  Text(verbatim: joined).fixedSize(horizontal: true, vertical: false)
+                  VStack(alignment: .leading, spacing: 2) {
+                    ForEach(items, id: \.self) { item in
+                      Text(verbatim: item).lineLimit(1).truncationMode(.middle)
+                    }
+                  }
+                }
+                .help(joined)
+                .foregroundStyle(name.isEmpty ? Color.secondary : Color.primary)
+              }
+              LabeledContent(localized("Server ID"), value: draft.login ?? "")
+            }
+          }
+          Text(
+            target?.primaryVariants.map(variantTitle).joined(separator: "   ·   ")
+              ?? "VLESS · XHTTP · TLS     /     Hysteria 2 · UDP"
+          )
+          .font(.callout.weight(.medium))
+          Divider()
+          AdminAccess(
+            server: server, user: $user, key: $key, password: $password, entry: $entry,
+            reuse: reuse, validKey: validKey
+          )
+          .onChange(of: password) { failure = nil }
+          .onChange(of: key) { failure = nil }
+          .onChange(of: entry) { if !entry.isEmpty { failure = nil } }
+          Label(
+            localized(
+              "A backup will be verified first. Restarting the affected VPN services may briefly disconnect other devices."
+            ), systemImage: "exclamationmark.triangle"
+          )
+          .fixedSize(horizontal: false, vertical: true).font(.callout)
         }
-        Text(
-          target?.primaryVariants.map(variantTitle).joined(separator: "   ·   ")
-            ?? "VLESS · XHTTP · TLS     /     Hysteria 2 · UDP"
-        )
-        .font(.callout.weight(.medium))
-        Divider()
-        AdminAccess(
-          server: server, user: $user, key: $key, password: $password, entry: $entry,
-          reuse: reuseSSH
-        )
-        .onChange(of: password) { failure = nil }
-        .onChange(of: key) { failure = nil }
-        .onChange(of: entry) { if !entry.isEmpty { failure = nil } }
-        Label(
-          localized(
-            "A backup will be verified first. Restarting the affected VPN services may briefly disconnect other devices."
-          ), systemImage: "exclamationmark.triangle"
-        )
-        .fixedSize(horizontal: false, vertical: true).font(.callout)
-      }
-      if let backup = report?.backup {
-        Text("/var/backups/portwatch/" + backup).textSelection(.enabled).font(.caption.monospaced())
+        if let backup = report?.backup {
+          Text("/var/backups/portwatch/" + backup).textSelection(.enabled).font(
+            .caption.monospaced()
+          )
           .foregroundStyle(.secondary)
-      }
-      if let failure {
-        Text(failure).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        }
+        if let failure {
+          Text(failure).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        }
       }
       HStack {
         if busy {
@@ -211,6 +232,15 @@ struct ManageSheet: View {
         }
       }
     }.padding(24).frame(width: 515).disabled(busy).interactiveDismissDisabled(busy)
+      .task {
+        hasSyncKey = await ProfileSync.hasKey(server.id, directory: ServerStore.directory)
+      }
+      .task(id: key) {
+        validKey = false
+        let valid = await SSHEndpoint.validAdminKey(key, monitoring: server.ssh.keyFile)
+        if !Task.isCancelled { validKey = valid }
+      }
+      .onDisappear { readTask?.cancel() }
       .alert(title, isPresented: $confirm) {
         Button(localized("Cancel"), role: .cancel) {}
         Button(
@@ -234,8 +264,11 @@ struct ManageSheet: View {
     busy = true
     verifying = readOnly
     failure = nil
-    Task {
-      defer { busy = false }
+    readTask = Task {
+      defer {
+        busy = false
+        readTask = nil
+      }
       do {
         let client = ServerClient(server, directory: ServerStore.directory)
         if !readOnly {
@@ -247,21 +280,30 @@ struct ManageSheet: View {
           }
           let before = try await client.profiles(revision: revision)
           if target == nil { _ = try DiscoveryPlan(before, server: server, library: library) }
+          try Task.checkCancellation()
+          // Once a write can be sent, allow it and its reconciliation to finish.
+          readTask = nil
           var admin = server
           admin.ssh.user = user
           admin.ssh.keyFile = password ? "" : key
           do {
+            if !password, !(await SSHEndpoint.validAdminKey(key, monitoring: server.ssh.keyFile)) {
+              throw SSHFailure.configuration
+            }
             let supplied = password && !entry.isEmpty ? Data(entry.utf8) : nil
             entry = ""
             report = try await ServerClient(admin, directory: ServerStore.directory)
               .changeProfile(
-                draft, resources: resources, password: password, reuse: reuseSSH, supplied: supplied
+                draft, resources: resources, password: password, reuse: reuse, supplied: supplied
               )
           } catch SSHFailure.authentication {
             failure = localized(
               password
                 ? "Check the VPS password and username. No change was sent."
                 : "Check the admin key or ssh-agent. No change was sent.")
+            return
+          } catch SSHFailure.configuration {
+            failure = localized("Check the saved SSH port and choose a separate admin key.")
             return
           } catch SSHFailure.changed {
             throw SSHFailure.changed
@@ -286,6 +328,7 @@ struct ManageSheet: View {
         }
         verifying = true
         let next = try await verify(client, after: uncertainRevision)
+        try Task.checkCancellation()
         guard save(next) else { throw SSHFailure.agent }
         saved = next
       } catch SSHFailure.changed {

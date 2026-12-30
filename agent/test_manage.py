@@ -85,3 +85,61 @@ class Management(unittest.TestCase):
             with self.assertRaises(ValueError):
                 manage.apply_changes(changes, (), "")
             self.assertEqual(path.read_bytes(), b"different")
+
+    def test_xray_validation_failure_does_not_restart_services(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            xp = root / "xray.json"
+            hp = root / "hy.yaml"
+            xp.write_bytes(b"old-x")
+            hp.write_bytes(b"old-h")
+            changes = [
+                ("xray.service", xp, b"old-x", b"bad-x", xp.stat()),
+                ("hysteria.service", hp, b"old-h", b"new-h", hp.stat()),
+            ]
+            restarts = []
+            with patch.object(manage, "system", return_value=b"root"), \
+                 patch.object(manage, "run", side_effect=RuntimeError("bad xray")), \
+                 patch.object(manage, "restart_and_verify", side_effect=lambda *a, **kw: restarts.append(a)):
+                self.assertEqual(
+                    manage.apply_changes(changes, ("xray.service", "hysteria.service"), "xray"),
+                    "restored",
+                )
+            self.assertEqual(restarts, [])
+            self.assertEqual(xp.read_bytes(), b"old-x")
+            self.assertEqual(hp.read_bytes(), b"old-h")
+
+    def test_rollback_survives_sync_service_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            xp = root / "xray.json"
+            hp = root / "hy.yaml"
+            xp.write_bytes(b"old-x")
+            hp.write_bytes(b"old-h")
+            changes = [
+                ("xray.service", xp, b"old-x", b"new-x", xp.stat()),
+                ("hysteria.service", hp, b"old-h", b"new-h", hp.stat()),
+            ]
+
+            def fake_sys(*args):
+                if args == ("start", "portwatch-sync.service"):
+                    raise RuntimeError("sync service failed")
+                return b"root"
+
+            with patch.object(manage, "system", side_effect=fake_sys), \
+                 patch.object(manage, "run", return_value=b"ok"), \
+                 patch.object(manage.time, "sleep"):
+                self.assertEqual(
+                    manage.apply_changes(changes, ("xray.service", "hysteria.service"), "xray"),
+                    "restored",
+                )
+            self.assertEqual(xp.read_bytes(), b"old-x")
+            self.assertEqual(hp.read_bytes(), b"old-h")
+
+    def test_create_enables_level_zero_stats_policy(self):
+        self.x["stats"] = {}
+        self.x["policy"] = {"levels": {"1": {"statsUserUplink": True, "statsUserDownlink": True}}}
+        x, _ = manage.prepare(self.add, self.x, self.h)
+        level0 = x["policy"]["levels"]["0"]
+        self.assertTrue(level0["statsUserUplink"])
+        self.assertTrue(level0["statsUserDownlink"])

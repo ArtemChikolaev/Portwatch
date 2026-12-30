@@ -53,7 +53,7 @@ struct ServerEditor: View {
   var valid: Bool {
     guard let host = Host.normalize(server.host),
       !library.servers.contains(where: { $0.host == host && $0.id != server.id }),
-      (1...65535).contains(server.ssh.port), !server.ssh.user.isEmpty
+      (1...65535).contains(server.ssh.port), SSHEndpoint.isValidUser(server.ssh.user)
     else { return false }
     if server.panelURL.isEmpty { return true }
     guard let url = URL(string: server.panelURL), url.scheme == "https", url.host != nil,
@@ -150,6 +150,7 @@ struct ProfileEditor: View {
             Image(systemName: "xmark.circle.fill")
           }
           .buttonStyle(.plain).help(localized("Clear local name"))
+          .accessibilityLabel(localized("Clear local name"))
         }
       }
       Text(
@@ -209,9 +210,13 @@ struct ImportSheet: View {
       if editing {
         Text(localized("One link per line"))
         TextEditor(text: $input).font(.body.monospaced()).autocorrectionDisabled()
-        Button(localized("Preview")) { editing = false }.disabled(input.isEmpty).keyboardShortcut(
-          .defaultAction)
-        Cancel()
+        HStack {
+          Spacer()
+          Cancel()
+          Button(localized("Preview")) { editing = false }
+            .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .keyboardShortcut(.defaultAction)
+        }
       } else {
         let preview = ImportPreview(input, into: library, replacing: replacing)
         Text(localized("Ready to import") + " · \(preview.accepted) / \(preview.lines.count)")
@@ -235,7 +240,13 @@ struct ImportSheet: View {
             }
           }
         }
-        Actions(title: localized("Import"), enabled: preview.accepted > 0) { apply(preview) }
+        HStack {
+          Button(localized("Back")) {
+            replacing.removeAll()
+            editing = true
+          }
+          Actions(title: localized("Import"), enabled: preview.accepted > 0) { apply(preview) }
+        }
       }
     }.padding(20).frame(width: 610, height: 450)
   }
@@ -243,4 +254,28 @@ struct ImportSheet: View {
 struct Cancel: View {
   @Environment(\.dismiss) private var dismiss
   var body: some View { Button(localized("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction) }
+}
+
+// Keep the sheet title and action row visible when errors or a long
+// configuration preview push the content beyond the available screen.
+struct SheetContent<Content: View>: View {
+  @ViewBuilder let content: () -> Content
+  @State private var height: CGFloat = 300
+
+  var body: some View {
+    let available = (NSScreen.main?.visibleFrame.height ?? 800) - 235
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) { content() }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(4)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          height = $0
+        }
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .frame(height: min(height, max(180, min(490, available))))
+    .padding(-4)
+  }
 }

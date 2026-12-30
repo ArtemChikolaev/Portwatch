@@ -33,27 +33,38 @@ package struct ImportPreview {
       library.servers.first { $0.host == link.host } ?? Server(name: link.host, host: link.host)
     let siblings = library.profiles.filter { $0.serverID == server.id }
     let kind = link.credential.transport
-    let known = siblings.first { profile in
+    let exact = siblings.first { profile in
       profile.credentials.contains {
-        $0.transport == kind && $0.identity == link.credential.identity
+        $0.transport == kind && $0.canonical == link.credential.canonical
       }
     }
+    let known =
+      exact
+      ?? siblings.first { profile in
+        profile.credentials.contains {
+          $0.transport == kind && $0.counter == link.credential.counter
+        }
+      }
     var numberForName = number
-    var name = link.name ?? known?.name ?? "\(kind.rawValue) · \(numberForName)"
+    var name = link.name ?? known?.displayName ?? "\(kind.rawValue) · \(numberForName)"
     if link.name == nil && known == nil {
-      while siblings.contains(where: { $0.name == name }) {
+      while siblings.contains(where: { $0.name == name || $0.displayName == name }) {
         numberForName += 1
         name = "\(kind.rawValue) · \(numberForName)"
       }
     }
-    let byName = siblings.first { $0.name == name }
+    let byName: Profile? = {
+      if let direct = siblings.first(where: { $0.name == name }) { return direct }
+      let matches = siblings.filter { $0.displayName == name }
+      return matches.count == 1 ? matches[0] : nil
+    }()
     var profile = known ?? byName ?? Profile(serverID: server.id, name: name)
     let variant = link.credential.variants[0]
     var line = Line(
       id: number, label: "\(name) · \(link.host) · \(variant)", issue: nil, accepted: true)
-    if let known, known.name != name {
+    if let exact, !matchesKnownTitle(name, profile: exact, server: server) {
       line.issue = .shared
-      line.label += " → \(known.name)"
+      line.label += " → \(exact.displayName)"
     }
     if let prior = library.templates[server.id]?[variant], prior != link.template {
       line.issue = .template
@@ -62,7 +73,7 @@ package struct ImportPreview {
     }
     var credential = link.credential
     if let previous = profile.credentials.first(where: { $0.transport == kind }) {
-      if previous.identity != credential.identity {
+      if previous.canonical != credential.canonical {
         line.issue = .conflict
         guard replace else {
           line.accepted = false
@@ -74,6 +85,8 @@ package struct ImportPreview {
         credential = .vlessXHTTP(
           uuid: uuid,
           modes: XHTTPMode.allCases.filter { modes.contains($0) || $0.rawValue == variant })
+      } else {
+        credential = previous
       }
     }
     if !library.servers.contains(server) { library.servers.append(server) }
@@ -87,5 +100,14 @@ package struct ImportPreview {
       library.profiles.append(profile)
     }
     return line
+  }
+
+  private func matchesKnownTitle(_ name: String, profile: Profile, server: Server) -> Bool {
+    if name == profile.name || name == profile.displayName || name == profile.sharingName {
+      return true
+    }
+    let exported = server.linkTitle(name: profile.sharingName, variant: "udp")
+    if exported.hasSuffix("-UDP"), name == String(exported.dropLast(4)) { return true }
+    return false
   }
 }
