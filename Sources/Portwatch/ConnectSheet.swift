@@ -25,19 +25,20 @@ struct ConnectSheet: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text(L("Connect existing server")).font(.title2.bold())
+      Text(localized("Connect existing server")).font(.title2.bold())
       Text("\(server.host) · SSH \(server.ssh.port)").foregroundStyle(.secondary)
       if !trusted {
         if let fingerprint {
-          Text(L("Compare with the Ed25519 fingerprint in the provider console.")).fixedSize(
-            horizontal: false, vertical: true)
+          Text(localized("Compare with the Ed25519 fingerprint in the provider console."))
+            .fixedSize(
+              horizontal: false, vertical: true)
           Text(fingerprint).font(.body.monospaced()).textSelection(.enabled)
-          Button(L("Fingerprint matches")) {
+          Button(localized("Fingerprint matches")) {
             server.ssh.hostKey = scanned
             trusted = true
           }
         } else {
-          Button(L("Read host fingerprint")) { scan() }
+          Button(localized("Read host fingerprint")) { scan() }
         }
       } else {
         if let inventory {
@@ -54,13 +55,14 @@ struct ConnectSheet: View {
               Spacer()
               Text(
                 bound.bindings.count == profile.credentials.count
-                  ? L("Found") : bound.bindings.isEmpty ? L("Not linked") : L("Conflict"))
+                  ? localized("Found")
+                  : bound.bindings.isEmpty ? localized("Not linked") : localized("Conflict"))
             }
           }.frame(minHeight: 70, maxHeight: 130)
           if let preview {
             if installed || preview.diff.isEmpty {
               Label(
-                installed ? L("Agent installed") : L("No changes required"),
+                installed ? localized("Agent installed") : localized("No changes required"),
                 systemImage: "checkmark.circle")
             } else {
               ScrollView {
@@ -68,24 +70,26 @@ struct ConnectSheet: View {
                   maxWidth: .infinity, alignment: .leading
                 ).textSelection(.enabled)
               }.frame(height: 130)
-              Button(L("Install agent")) { confirm = true }
+              Button(localized("Install agent")) { confirm = true }
             }
           } else {
-            FileChoice(label: L("Monitoring key"), path: $server.ssh.keyFile)
-            Text(L("Choose a dedicated Ed25519 private key with an adjacent .pub file.")).font(
-              .caption)
-            Button(L("Preview installation")) { perform(.preview) }.disabled(
+            FileChoice(label: localized("Monitoring key"), path: $server.ssh.keyFile)
+            Text(localized("Choose a dedicated Ed25519 private key with an adjacent .pub file."))
+              .font(
+                .caption)
+            Button(localized("Preview installation")) { perform(.preview) }.disabled(
               server.ssh.keyFile.isEmpty)
           }
         } else {
           Form {
-            TextField(L("Administrator"), text: $user)
-            FileChoice(label: L("Admin key"), path: $key)
+            TextField(localized("Administrator"), text: $user)
+            FileChoice(label: localized("Admin key"), path: $key)
           }
           Text(
-            L("Read-only inventory requires passwordless sudo. Admin key selection is temporary.")
+            localized(
+              "Read-only inventory requires passwordless sudo. Admin key selection is temporary.")
           ).font(.callout).foregroundStyle(.secondary)
-          Button(L("Read inventory")) { perform(.inventory) }
+          Button(localized("Read inventory")) { perform(.inventory) }
         }
       }
       if let warning { Text(warning).foregroundStyle(.red) }
@@ -94,7 +98,7 @@ struct ConnectSheet: View {
         Cancel()
         Spacer()
         if trusted {
-          Button(L("Save connection")) {
+          Button(localized("Save connection")) {
             var next = library
             if let index = next.servers.firstIndex(where: { $0.id == server.id }) {
               next.servers[index] = server
@@ -106,12 +110,13 @@ struct ConnectSheet: View {
         }
       }
     }.padding(22).frame(width: 610).disabled(running).interactiveDismissDisabled(running)
-      .alert(L("Restart VPN services?"), isPresented: $confirm) {
-        Button(L("Install agent"), role: .destructive) { perform(.install) }
-        Button(L("Cancel"), role: .cancel) {}
+      .alert(localized("Restart VPN services?"), isPresented: $confirm) {
+        Button(localized("Install agent"), role: .destructive) { perform(.install) }
+        Button(localized("Cancel"), role: .cancel) {}
       } message: {
         Text(
-          L("Active connections may briefly disconnect. A backup will be created before changes."))
+          localized(
+            "Active connections may briefly disconnect. A backup will be created before changes."))
       }
   }
   private func profilesMerged(_ profiles: [Profile], _ response: Inventory) -> [Profile] {
@@ -125,12 +130,12 @@ struct ConnectSheet: View {
       do {
         let value = try await ServerClient(server, directory: ServerStore.directory).scan()
         if let pinned = server.ssh.hostKey, pinned != value {
-          warning = L("Host key changed. SSH blocked.")
+          warning = localized("Host key changed. SSH blocked.")
           return
         }
         scanned = value
         trusted = server.ssh.hostKey != nil
-      } catch { warning = L("SSH or agent unavailable") }
+      } catch { warning = localized("SSH or agent unavailable") }
     }
   }
   private func perform(_ operation: ServerClient.Operation) {
@@ -163,8 +168,8 @@ struct ConnectSheet: View {
           preview = result
           installed = operation == .install
         }
-      } catch SSHFailure.changed { warning = L("Host key changed. SSH blocked.") } catch {
-        warning = L("Setup failed. Check SSH, sudo, key files and service layout.")
+      } catch SSHFailure.changed { warning = localized("Host key changed. SSH blocked.") } catch {
+        warning = localized("Setup failed. Check SSH, sudo, key files and service layout.")
       }
     }
   }

@@ -158,13 +158,13 @@ struct Reading {
         let verified = probe.verified
         if let expiry = probe.expiry { status.expiry = expiry }
         reading.state.record(status, external: verified, at: Date())
-        reading.warning = verified ? nil : L("TCP or TLS verification failed")
+        reading.warning = verified ? nil : localized("TCP or TLS verification failed")
         errors[id] = 0
       } catch {
         reading.state.record(nil, external: await tls.verified, at: Date())
         reading.warning =
           (error as? SSHFailure) == .changed
-          ? L("Host key changed. SSH blocked.") : L("SSH or agent unavailable")
+          ? localized("Host key changed. SSH blocked.") : localized("SSH or agent unavailable")
         errors[id, default: 0] += 1
       }
       guard servers.contains(server) else { return }
@@ -195,13 +195,15 @@ struct Reading {
     let id = server.id
     var messages: [String] = []
     if health(id) == .down, outages.insert(id).inserted {
-      messages.append(L("Both VPN services are down"))
+      messages.append(localized("Both VPN services are down"))
     }
-    if health(id) == .healthy, outages.remove(id) != nil { messages.append(L("VPN recovered")) }
+    if health(id) == .healthy, outages.remove(id) != nil {
+      messages.append(localized("VPN recovered"))
+    }
     if !state.unreachable, let expiry = state.status?.expiry,
       Double(expiry) - now.timeIntervalSince1970 < 172800, notified[id] != expiry
     {
-      messages.append(L("Certificate expires in less than two days"))
+      messages.append(localized("Certificate expires in less than two days"))
       notified[id] = expiry
     }
     guard !messages.isEmpty, Bundle.main.bundleIdentifier != nil,

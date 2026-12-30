@@ -3,7 +3,7 @@ import ServiceManagement
 import SwiftUI
 import UserNotifications
 
-func L(_ key: String) -> String {
+func localized(_ key: String) -> String {
   #if DEBUG
     if CommandLine.arguments.contains("--render"),
       let translations = Bundle(
@@ -49,8 +49,8 @@ func L(_ key: String) -> String {
             .onDisappear { monitor.foreground = false }
             .onChange(of: store.library, initial: true) { monitor.configure(store.library) }
         } else if failed {
-          ContentUnavailableView(L("Cannot open library or Keychain"), systemImage: "lock")
-          Button(L("Retry")) { start() }
+          ContentUnavailableView(localized("Cannot open library or Keychain"), systemImage: "lock")
+          Button(localized("Retry")) { start() }
         } else {
           ProgressView()
         }
@@ -86,8 +86,8 @@ struct Preferences: View {
   @State private var error = false
   var body: some View {
     Form {
-      Toggle(L("Show in Dock"), isOn: $showDock)
-      Toggle(L("Notifications"), isOn: $alerts).onChange(of: alerts) {
+      Toggle(localized("Show in Dock"), isOn: $showDock)
+      Toggle(localized("Notifications"), isOn: $alerts).onChange(of: alerts) {
         if alerts, Bundle.main.bundleIdentifier != nil {
           Task {
             alerts =
@@ -98,7 +98,7 @@ struct Preferences: View {
         }
       }
       Toggle(
-        L("Open at login"),
+        localized("Open at login"),
         isOn: Binding(
           get: { atLogin },
           set: { enabled in
@@ -112,7 +112,9 @@ struct Preferences: View {
               error = enabled != atLogin
             } catch { self.error = true }
           }))
-      if error { Button(L("Review Login Items")) { SMAppService.openSystemSettingsLoginItems() } }
+      if error {
+        Button(localized("Review Login Items")) { SMAppService.openSystemSettingsLoginItems() }
+      }
     }.padding().frame(width: 340)
   }
 }

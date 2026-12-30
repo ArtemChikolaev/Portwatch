@@ -4,10 +4,10 @@ import SwiftUI
 extension Health {
   var label: String {
     switch self {
-    case .healthy: L("Healthy")
-    case .unknown: L("Unknown")
-    case .partial: L("Needs attention")
-    case .down: L("Unavailable")
+    case .healthy: localized("Healthy")
+    case .unknown: localized("Unknown")
+    case .partial: localized("Needs attention")
+    case .down: localized("Unavailable")
     }
   }
   var color: Color {
@@ -40,7 +40,7 @@ struct Signals: View {
       socket("UDP/443", status?.udp, status?.hysteria)
       Spacer()
       Label(
-        health != .unknown ? status?.rate.map { bytes($0) + L("/s") } ?? "—" : "—",
+        health != .unknown ? status?.rate.map { bytes($0) + localized("/s") } ?? "—" : "—",
         systemImage: "speedometer"
       )
       .monospacedDigit()
@@ -50,15 +50,19 @@ struct Signals: View {
       Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(
         .callout)
     }
-    if reading.missing { Text(L("History incomplete")).foregroundStyle(.orange) }
+    if reading.missing { Text(localized("History incomplete")).foregroundStyle(.orange) }
     if let status, let checked = reading.state.checked, !reading.state.unreachable {
       if status.collected == nil
         || abs(checked.timeIntervalSince1970 - Double(status.collected ?? 0)) > 120
       {
-        Text(L("Collector data is stale")).foregroundStyle(.secondary)
+        Text(localized("Collector data is stale")).foregroundStyle(.secondary)
+      }
+      if let expiry = status.expiry, Double(expiry) - checked.timeIntervalSince1970 < 172800 {
+        Text(localized("Certificate expires in less than two days") + " · " + timestamp(expiry))
+          .foregroundStyle(.orange)
       }
       if status.version.compare("0.3.0", options: .numeric) == .orderedAscending {
-        Text(L("Update the agent")).foregroundStyle(.orange)
+        Text(localized("Update the agent")).foregroundStyle(.orange)
       }
     }
   }
@@ -71,7 +75,7 @@ struct Signals: View {
         ? "questionmark.circle" : ok ? "checkmark.circle.fill" : "xmark.circle.fill"
     )
     .foregroundStyle(unknown ? Color.secondary : ok ? Color.green : Color.red).help(
-      service ?? L("No data"))
+      service ?? localized("No data"))
   }
 }
 
@@ -90,36 +94,41 @@ struct PopoverView: View {
           NSApp.terminate(nil)
         } label: {
           Image(systemName: "power")
-        }.buttonStyle(.plain).help(L("Quit"))
+        }.buttonStyle(.plain).help(localized("Quit"))
       }
       if let server = servers.first(where: { $0.id == selected }) ?? servers.first {
         let reading = monitor.readings[server.id] ?? Reading()
         let health = monitor.health(server.id)
-        Picker(L("Server"), selection: $selected) {
+        Picker(localized("Server"), selection: $selected) {
           ForEach(servers) { Text($0.name).tag(Optional($0.id)) }
         }.labelsHidden()
         Label(health.label, systemImage: health.symbol).font(.title3.bold()).foregroundStyle(
           health.color)
         Signals(reading: reading, health: health)
         if let date = reading.state.checked {
-          Text(L("Last check") + " · " + date.formatted(date: .abbreviated, time: .standard)).font(
+          Text(
+            localized("Last check") + " · " + date.formatted(date: .abbreviated, time: .standard)
+          ).font(
             .caption
           ).foregroundStyle(.secondary)
         } else {
-          Text(server.ssh.hostKey == nil ? L("Connect SSH to start monitoring") : L("No data"))
-            .foregroundStyle(.secondary)
+          Text(
+            server.ssh.hostKey == nil
+              ? localized("Connect SSH to start monitoring") : localized("No data")
+          )
+          .foregroundStyle(.secondary)
         }
       } else {
-        Text(L("Add a server"))
+        Text(localized("Add a server"))
       }
       Divider()
       HStack {
         if let server = servers.first(where: { $0.id == selected }) ?? servers.first {
-          Button(L("Check now")) { monitor.refresh(server) }.disabled(
+          Button(localized("Check now")) { monitor.refresh(server) }.disabled(
             server.ssh.hostKey == nil || monitor.readings[server.id]?.syncing == true)
         }
         Spacer()
-        Button(L("Open"), action: open).buttonStyle(.borderedProminent)
+        Button(localized("Open"), action: open).buttonStyle(.borderedProminent)
       }
     }.padding().frame(width: 340)
   }

@@ -9,7 +9,7 @@ struct Actions: View {
   var body: some View {
     HStack {
       Spacer()
-      Button(L("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+      Button(localized("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
       Button(title) {
         dismiss()
         apply()
@@ -30,29 +30,32 @@ struct ServerEditor: View {
     else { return false }
     if server.panelURL.isEmpty { return true }
     guard let url = URL(string: server.panelURL), url.scheme == "https", url.host != nil,
-      url.user == nil, url.password == nil, url.query == nil
+      url.user == nil, url.password == nil, url.query == nil, url.fragment == nil
     else { return false }
     return true
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text(original == nil ? L("Add a server") : L("Edit server")).font(.title2.bold())
+      Text(original == nil ? localized("Add a server") : localized("Edit server")).font(
+        .title2.bold())
       Form {
-        TextField(L("Name"), text: $server.name)
-        TextField(L("Host or IP"), text: $server.host).disabled(
+        TextField(localized("Name"), text: $server.name)
+        TextField(localized("Host or IP"), text: $server.host).disabled(
           library.profiles.contains { $0.serverID == server.id })
-        TextField(L("SSH port"), value: $server.ssh.port, format: .number.grouping(.never))
-        TextField(L("Monitoring user"), text: $server.ssh.user)
-        FileChoice(label: L("Monitoring key"), path: $server.ssh.keyFile)
-        TextField(L("Hosting panel"), text: $server.panelURL, prompt: Text("https://"))
-        TextField(L("Notes"), text: $server.notes, axis: .vertical).lineLimit(3...5)
+        TextField(localized("SSH port"), value: $server.ssh.port, format: .number.grouping(.never))
+        TextField(localized("Monitoring user"), text: $server.ssh.user)
+        FileChoice(label: localized("Monitoring key"), path: $server.ssh.keyFile)
+        TextField(localized("Hosting panel"), text: $server.panelURL, prompt: Text("https://"))
+        TextField(localized("Notes"), text: $server.notes, axis: .vertical).lineLimit(3...5)
       }
-      Text(L("Keep notes free of secrets. Leave the key blank for ssh-agent.")).font(.caption)
-        .foregroundStyle(.secondary)
+      Text(localized("Keep notes free of secrets. Leave the key blank for ssh-agent.")).font(
+        .caption
+      )
+      .foregroundStyle(.secondary)
       if let fingerprint = server.ssh.fingerprint {
         Text(fingerprint).font(.caption.monospaced()).textSelection(.enabled)
       }
-      Actions(title: L("Save"), enabled: valid) {
+      Actions(title: localized("Save"), enabled: valid) {
         var next = library
         guard let host = Host.normalize(server.host) else { return }
         server.host = host
@@ -77,7 +80,7 @@ struct FileChoice: View {
   var body: some View {
     HStack {
       TextField(label, text: $path, prompt: Text("ssh-agent"))
-      Button(L("Choose")) {
+      Button(localized("Choose")) {
         let panel = NSOpenPanel()
         panel.showsHiddenFiles = true
         panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".ssh")
@@ -93,12 +96,12 @@ struct ProfileEditor: View {
   let save: (Library) -> Void
   var body: some View {
     VStack(spacing: 16) {
-      TextField(L("Name"), text: $profile.name)
-      Picker(L("Device"), selection: $profile.deviceKind) {
-        ForEach(DeviceKind.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
+      TextField(localized("Name"), text: $profile.name)
+      Picker(localized("Device"), selection: $profile.deviceKind) {
+        ForEach(DeviceKind.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
       }
       Actions(
-        title: L("Save"),
+        title: localized("Save"),
         enabled: !profile.name.isEmpty
           && !library.profiles.contains {
             $0.serverID == profile.serverID && $0.id != profile.id && $0.name == profile.name
@@ -117,16 +120,16 @@ struct ProfileEditor: View {
 extension LinkIssue {
   var message: String {
     switch self {
-    case .malformed: L("Malformed link")
-    case .host: L("Invalid host")
-    case .port: L("Invalid port")
-    case .authentication: L("Invalid credentials")
-    case .parameters: L("Invalid or repeated parameters")
-    case .unsupported: L("Unsupported protocol")
-    case .title: L("Invalid name")
-    case .shared: L("Same credential under different names. Shared counter.")
-    case .conflict: L("Different credential. Keep current unless replaced.")
-    case .template: L("Server parameters differ. Skipped.")
+    case .malformed: localized("Malformed link")
+    case .host: localized("Invalid host")
+    case .port: localized("Invalid port")
+    case .authentication: localized("Invalid credentials")
+    case .parameters: localized("Invalid or repeated parameters")
+    case .unsupported: localized("Unsupported protocol")
+    case .title: localized("Invalid name")
+    case .shared: localized("Same credential under different names. Shared counter.")
+    case .conflict: localized("Different credential. Keep current unless replaced.")
+    case .template: localized("Server parameters differ. Skipped.")
     }
   }
 }
@@ -145,16 +148,16 @@ struct ImportSheet: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text(L("Import connection links")).font(.title2.bold())
+      Text(localized("Import connection links")).font(.title2.bold())
       if editing {
-        Text(L("One link per line"))
+        Text(localized("One link per line"))
         TextEditor(text: $input).font(.body.monospaced()).autocorrectionDisabled()
-        Button(L("Preview")) { editing = false }.disabled(input.isEmpty).keyboardShortcut(
+        Button(localized("Preview")) { editing = false }.disabled(input.isEmpty).keyboardShortcut(
           .defaultAction)
         Cancel()
       } else {
         let preview = ImportPreview(input, into: library, replacing: replacing)
-        Text(L("Ready to import") + " · \(preview.accepted) / \(preview.lines.count)")
+        Text(localized("Ready to import") + " · \(preview.accepted) / \(preview.lines.count)")
         List(preview.lines) { line in
           HStack {
             Text("#\(line.id)").monospacedDigit().foregroundStyle(.secondary)
@@ -168,19 +171,19 @@ struct ImportSheet: View {
             Spacer()
             if line.issue == .conflict {
               Toggle(
-                L("Replace"),
+                localized("Replace"),
                 isOn: Binding(
                   get: { replacing.contains(line.id) },
                   set: { if $0 { replacing.insert(line.id) } else { replacing.remove(line.id) } }))
             }
           }
         }
-        Actions(title: L("Import"), enabled: preview.accepted > 0) { apply(preview) }
+        Actions(title: localized("Import"), enabled: preview.accepted > 0) { apply(preview) }
       }
     }.padding(20).frame(width: 610, height: 450)
   }
 }
 struct Cancel: View {
   @Environment(\.dismiss) private var dismiss
-  var body: some View { Button(L("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction) }
+  var body: some View { Button(localized("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction) }
 }

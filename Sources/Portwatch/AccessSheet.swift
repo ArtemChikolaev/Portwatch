@@ -3,8 +3,9 @@ import PortwatchCore
 import SwiftUI
 
 @MainActor enum ClipboardService {
-  static func copy(_ text: String) {
-    let board = NSPasteboard.general
+  static func copy(
+    _ text: String, on board: NSPasteboard = .general, lifetime: Duration = .seconds(60)
+  ) {
     board.prepareForNewContents(with: .currentHostOnly)
     let item = NSPasteboardItem()
     item.setData(Data(), forType: .init("org.nspasteboard.ConcealedType"))
@@ -12,7 +13,7 @@ import SwiftUI
     guard board.writeObjects([item]) else { return }
     let change = board.changeCount
     Task {
-      try? await Task.sleep(for: .seconds(60))
+      try? await Task.sleep(for: lifetime)
       if board.changeCount == change { board.clearContents() }
     }
   }
@@ -59,18 +60,21 @@ struct AccessSheet: View {
       HStack {
         Text(profile.name).font(.title2.bold())
         Spacer()
-        Button(L("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button(localized("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
       }
       PeriodPicker(period: $period)
       ForEach(profile.credentials, id: \.transport) { credential in
         HStack {
           Text(credential.transport == .vless ? "VLESS · XHTTP" : "Hysteria 2")
           Spacer()
-          Text(reading.usage(profile, period, kind: credential.transport).map(pair) ?? L("No data"))
+          Text(
+            reading.usage(profile, period, kind: credential.transport).map(pair)
+              ?? localized("No data"))
         }.monospacedDigit()
       }
       if profile.shared {
-        Text(L("Shared counter for all XHTTP modes")).font(.caption).foregroundStyle(.secondary)
+        Text(localized("Shared counter for all XHTTP modes")).font(.caption).foregroundStyle(
+          .secondary)
       }
       Divider()
       let primary =
@@ -80,7 +84,7 @@ struct AccessSheet: View {
           Button(variant == "udp" ? "Hysteria 2" : "VLESS · " + variant) { choice = variant }
         }
         if profile.shared {
-          Menu(L("More")) {
+          Menu(localized("More")) {
             ForEach(profile.variants.filter { $0 != "udp" }.dropFirst(), id: \.self) { variant in
               Button(variant) { choice = variant }
             }
@@ -98,15 +102,16 @@ struct AccessSheet: View {
               width: 220, height: 220
             ).padding().background(.white, in: RoundedRectangle(cornerRadius: 12))
           } else {
-            Button(L("Show QR code")) { reveal = true }.controlSize(.large)
+            Button(localized("Show QR code")) { reveal = true }.controlSize(.large)
           }
-          Button(copied ? L("Copied") : L("Copy link")) {
+          Button(copied ? localized("Copied") : localized("Copy link")) {
             ClipboardService.copy(link)
             copied = true
           }.buttonStyle(.borderedProminent)
-          Text(L("Anyone with the code can connect. Clipboard clears after one minute.")).font(
-            .caption
-          ).foregroundStyle(.secondary)
+          Text(localized("Anyone with the code can connect. Clipboard clears after one minute."))
+            .font(
+              .caption
+            ).foregroundStyle(.secondary)
         }.frame(maxWidth: .infinity)
       }
     }.padding(22).frame(width: 490)
@@ -119,8 +124,8 @@ struct AccessSheet: View {
 struct PeriodPicker: View {
   @Binding var period: Period
   var body: some View {
-    Picker(L("Traffic period"), selection: $period) {
-      ForEach(Period.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
+    Picker(localized("Traffic period"), selection: $period) {
+      ForEach(Period.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
     }
     .labelsHidden().pickerStyle(.segmented).fixedSize()
   }

@@ -8,6 +8,7 @@ let package = Package(
     targets: [
         .target(name: "PortwatchCore"),
         .executableTarget(name: "Portwatch", dependencies: ["PortwatchCore"]),
-        .testTarget(name: "PortwatchCoreTests", dependencies: ["PortwatchCore"])
+        .testTarget(name: "PortwatchCoreTests", dependencies: ["PortwatchCore"]),
+        .testTarget(name: "PortwatchUITests", dependencies: ["Portwatch"])
     ]
 )
