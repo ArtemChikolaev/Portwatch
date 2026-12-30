@@ -1,0 +1,25 @@
+.DS_Store
+.build/
+.swiftpm/
+dist/
+*.log
+*.xcuserstate
+xcuserdata/
+.env*
+*.key
+*.pem
+*.p12
+*.mobileprovision
+*.sqlite*
+*.db*
+*.txt
+*.conf
+*.qr
+*.zip
+*.dmg
+*.app/
+private/
+outputs/
+# Never stage plaintext exports, credentials, usage databases or local builds.
+agent/portwatch-agent*
+__pycache__/

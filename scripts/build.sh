@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+swift test
+for arch in arm64 x86_64; do swift build -c release --arch "$arch"; done
+app="dist/Portwatch.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+swift scripts/icon.swift .build/Portwatch.iconset
+iconutil -c icns .build/Portwatch.iconset -o "$app/Contents/Resources/Portwatch.icns"
+cp Resources/Info.plist "$app/Contents/"
+version=$(cat VERSION)
+for key in CFBundleVersion CFBundleShortVersionString; do
+    plutil -replace "$key" -string "$version" "$app/Contents/Info.plist"
+done
+plutil -lint "$app/Contents/Info.plist"
+bin="$app/Contents/MacOS/Portwatch"
+lipo -create .build/{arm64,x86_64}-apple-macosx/release/Portwatch -output "$bin"
+lipo "$bin" -verify_arch x86_64 arm64
+# SwiftPM can embed an absolute toolchain library search path. Keep system Swift only.
+while IFS= read -r path; do
+    if [[ "$path" = /* && "$path" != /usr/lib/swift ]]; then
+        install_name_tool -delete_rpath "$path" "$bin"
+    fi
+done < <(otool -arch all -l "$bin" | awk '/cmd LC_RPATH/{getline; getline; print $2}' | sort -u)
+codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
+echo "$app"
