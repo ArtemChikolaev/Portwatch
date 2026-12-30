@@ -7,20 +7,23 @@ import SwiftUI
     defaults.bool(forKey: "localClipboardOnly") ? .currentHostOnly : []
   }
 
-  @discardableResult static func copy(
-    _ text: String, on board: NSPasteboard = .general, lifetime: Duration = .seconds(60)
-  ) -> Bool {
+  @discardableResult static func copy(_ text: String, on board: NSPasteboard = .general) -> Bool {
+    copyAndScheduleCleanup(text, on: board, lifetime: .seconds(60)) != nil
+  }
+
+  static func copyAndScheduleCleanup(
+    _ text: String, on board: NSPasteboard, lifetime: Duration
+  ) -> Task<Void, Never>? {
     board.prepareForNewContents(with: options())
     let item = NSPasteboardItem()
     item.setString(text, forType: .string)
     item.setData(Data(), forType: .init("org.nspasteboard.ConcealedType"))
-    guard board.writeObjects([item]) else { return false }
+    guard board.writeObjects([item]) else { return nil }
     let change = board.changeCount
-    Task {
+    return Task {
       try? await Task.sleep(for: lifetime)
       if board.changeCount == change { board.clearContents() }
     }
-    return true
   }
 }
 
